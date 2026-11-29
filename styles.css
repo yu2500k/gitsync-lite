@@ -1,0 +1,116 @@
+/* Desktop status bar button */
+.sgs-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.sgs-status-icon {
+  display: flex;
+  align-items: center;
+}
+
+.sgs-status.is-dirty .sgs-status-icon {
+  color: var(--text-accent);
+}
+
+.sgs-status.is-syncing .sgs-status-icon,
+.sgs-fab.is-syncing .sgs-fab-icon {
+  animation: sgs-spin 1s linear infinite;
+}
+
+.sgs-status.is-error .sgs-status-icon,
+.sgs-fab.is-error {
+  color: var(--text-error);
+}
+
+.sgs-status.is-offline {
+  opacity: 0.6;
+}
+
+/* Mobile floating save button (lower right) */
+.sgs-fab {
+  position: fixed;
+  right: calc(env(safe-area-inset-right, 0px) + 16px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
+  z-index: 60;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+  cursor: pointer;
+  opacity: 0.95;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.sgs-fab:active {
+  transform: scale(0.94);
+}
+
+.sgs-fab.is-dirty {
+  box-shadow:
+    0 0 0 2px var(--interactive-accent),
+    0 2px 12px rgba(0, 0, 0, 0.3);
+}
+
+.sgs-fab.is-error {
+  background: var(--text-error);
+}
+
+.sgs-fab.is-offline {
+  opacity: 0.5;
+}
+
+/* Desktop: sit just above the status bar */
+.sgs-fab.sgs-fab--desktop {
+  right: 20px;
+  bottom: 46px;
+  width: 44px;
+  height: 44px;
+  opacity: 0.9;
+}
+
+.sgs-fab.sgs-fab--desktop:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.sgs-fab-icon {
+  display: flex;
+  align-items: center;
+}
+
+@keyframes sgs-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Settings tab */
+.sgs-settings-intro {
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.sgs-settings-status {
+  margin: 8px 0 16px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  font-size: 0.85em;
+  line-height: 1.6;
+}
+
+.sgs-url-hint {
+  min-height: 1em;
+  margin: -6px 0 10px;
+  color: var(--text-muted);
+  font-size: 0.85em;
+}

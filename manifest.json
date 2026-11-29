@@ -1,0 +1,10 @@
+{
+  "id": "gitsync-lite",
+  "name": "GitSync Lite",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Sync your vault with GitHub on desktop and mobile using a single access token.",
+  "author": "yu2500k",
+  "authorUrl": "https://github.com/yu2500k",
+  "isDesktopOnly": false
+}
