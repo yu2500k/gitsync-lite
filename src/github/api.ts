@@ -177,7 +177,9 @@ export class GitHubApi {
       'GET',
       `/repos/${this.repoPath()}/git/blobs/${sha}`,
     );
-    if (!data.content || data.encoding !== 'base64') {
+    // The empty blob (0 bytes) comes back as `content: ""`, which is falsy.
+    // Check the type explicitly so empty files are not rejected.
+    if (typeof data.content !== 'string' || data.encoding !== 'base64') {
       throw new GitHubError(500, `Blob ${sha} の形式が不正です`);
     }
     return base64ToBytes(data.content);

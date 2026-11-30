@@ -4,6 +4,9 @@
   align-items: center;
   gap: 4px;
   cursor: pointer;
+  /* Keep this item at the far right of the status bar regardless of the
+     order in which plugins are loaded. */
+  order: 9999;
 }
 
 .sgs-status-icon {

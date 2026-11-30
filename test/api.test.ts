@@ -86,6 +86,14 @@ describe('GitHubApi', () => {
     expect(Buffer.from(bytes).toString()).toBe(content);
   });
 
+  it('decodes the empty blob (0 bytes) instead of rejecting it', async () => {
+    const { api } = createApi(() =>
+      json(200, { content: '', encoding: 'base64' }),
+    );
+    const bytes = await api.getBlob('e69de29bb2d1d6434b8b29ae775ad8c2e48c5391');
+    expect(bytes.byteLength).toBe(0);
+  });
+
   it('creates blobs with base64 content and verifies the returned sha', async () => {
     const data = utf8Encode('payload');
     const expected = gitBlobSha1(data);

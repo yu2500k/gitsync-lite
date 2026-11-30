@@ -57,6 +57,11 @@ export class SyncStatusUi {
           void this.plugin.runPush();
         }
       });
+
+      // Status bar items are appended in plugin load order, which is not
+      // guaranteed. Move ours to the end so it sits at the far right; the
+      // `order` rule in styles.css keeps it there if other plugins load later.
+      this.statusEl.parentElement?.appendChild(this.statusEl);
     } catch (error) {
       // Mobile builds have no status bar; the FAB and commands still work.
       this.statusEl = null;
