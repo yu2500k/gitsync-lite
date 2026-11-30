@@ -18,6 +18,8 @@ export interface PullDeps {
   isSyncable: (path: string) => boolean;
   backup?: (path: string, data: Uint8Array) => Promise<void>;
   log?: Logger;
+  /** When false, conflicts overwrite the local file without creating a copy. */
+  conflictCopies?: boolean;
 }
 
 export interface PullResult {
@@ -171,19 +173,24 @@ export async function pull(deps: PullDeps): Promise<PullResult> {
         // Backups are best effort.
       }
     }
-    const conflictPath = await writeConflictCopy(
-      fs,
-      path,
-      localBytes,
-      deviceName,
-      now,
-    );
+    let conflictPath: string | null = null;
+    if (deps.conflictCopies !== false) {
+      conflictPath = await writeConflictCopy(
+        fs,
+        path,
+        localBytes,
+        deviceName,
+        now,
+      );
+    }
     nextFiles[path] = await writeRemote(api, fs, remoteFile);
     downloaded++;
     conflicts++;
     log?.(
       'conflict',
-      `競合: リモート版を採用し、ローカル版を ${conflictPath} に保存 (${path})`,
+      conflictPath
+        ? `競合: リモート版を採用し、ローカル版を ${conflictPath} に保存 (${path})`
+        : `競合: リモート版で上書きしました（バックアップ済み）: ${path}`,
     );
   }
 

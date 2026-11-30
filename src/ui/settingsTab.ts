@@ -3,6 +3,7 @@ import { errorMessage } from '../core/errors';
 import { parseRepoUrl } from '../core/repoUrl';
 import type SimpleGitHubSyncPlugin from '../main';
 import { DEFAULT_EXCLUDED_PATTERNS } from '../settings';
+import type { ConfigSyncMode } from '../settings';
 
 export class SyncSettingTab extends PluginSettingTab {
   private urlHint: HTMLElement | null = null;
@@ -259,6 +260,35 @@ export class SyncSettingTab extends PluginSettingTab {
           this.plugin.settings.showFloatingButton = value;
           await this.plugin.saveSettings();
         }),
+      );
+
+    new Setting(containerEl)
+      .setName('Ctrl+Sで保存（Push）')
+      .setDesc(
+        'エディタで Ctrl+S（Macは Cmd+S）を押すとGitHubへ保存します。切り替えを反映するにはプラグインを再読み込みしてください。',
+      )
+      .addToggle((toggle) =>
+        toggle.setValue(this.plugin.settings.ctrlSToPush).onChange(async (value) => {
+          this.plugin.settings.ctrlSToPush = value;
+          await this.plugin.saveSettings();
+        }),
+      );
+
+    new Setting(containerEl)
+      .setName('設定ファイルを同期')
+      .setDesc(
+        'Pull時にテーマ・スニペット・プラグインなどを取り込む範囲を選びます。ワークスペースと各プラグインの data.json（トークン等）は同期されません。',
+      )
+      .addDropdown((dropdown) =>
+        dropdown
+          .addOption('off', 'しない')
+          .addOption('format', '書式のみ（テーマ・スニペット）')
+          .addOption('all', 'すべて（プラグインを含む）')
+          .setValue(this.plugin.settings.configSyncMode)
+          .onChange(async (value) => {
+            this.plugin.settings.configSyncMode = value as ConfigSyncMode;
+            await this.plugin.saveSettings();
+          }),
       );
 
     new Setting(containerEl)

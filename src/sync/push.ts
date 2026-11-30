@@ -17,6 +17,7 @@ export interface PushDeps {
   isSyncable: (path: string) => boolean;
   backup?: (path: string, data: Uint8Array) => Promise<void>;
   log?: Logger;
+  conflictCopies?: boolean;
   maxAttempts?: number;
 }
 
@@ -96,18 +97,28 @@ async function pushOnce(
 
     if (remoteFile) {
       if (!base) {
-        const copied = await preserveRemote(deps, path, remoteFile, preserved);
+        const copied =
+          deps.conflictCopies === false
+            ? null
+            : await preserveRemote(deps, path, remoteFile, preserved);
         conflicts++;
         log?.(
           'conflict',
-          `同じパスがリモートにも存在したため、リモート版を ${copied} に保存 (${path})`,
+          copied
+            ? `同じパスがリモートにも存在したため、リモート版を ${copied} に保存 (${path})`
+            : `同じパスがリモートにも存在したため、ローカル版で上書き (${path})`,
         );
       } else if (remoteFile.sha !== base.sha) {
-        const copied = await preserveRemote(deps, path, remoteFile, preserved);
+        const copied =
+          deps.conflictCopies === false
+            ? null
+            : await preserveRemote(deps, path, remoteFile, preserved);
         conflicts++;
         log?.(
           'conflict',
-          `リモートも更新されていたため、リモート版を ${copied} に保存しローカル版を採用 (${path})`,
+          copied
+            ? `リモートも更新されていたため、リモート版を ${copied} に保存しローカル版を採用 (${path})`
+            : `リモートも更新されていたため、ローカル版で上書き (${path})`,
         );
       }
     } else if (base) {
@@ -135,12 +146,18 @@ async function pushOnce(
     }
 
     // The remote edited a file we deleted locally. Preserve the remote content
-    // as a conflict copy before deleting it from the branch.
-    const copied = await preserveRemote(deps, path, remoteFile, preserved);
+    // as a conflict copy before deleting it from the branch, unless conflict
+    // copies are disabled (config sync).
+    const copied =
+      deps.conflictCopies === false
+        ? null
+        : await preserveRemote(deps, path, remoteFile, preserved);
     conflicts++;
     log?.(
       'conflict',
-      `ローカルで削除済みのファイルがリモートで更新されていたため、リモート版を ${copied} に保存して削除 (${path})`,
+      copied
+        ? `ローカルで削除済みのファイルがリモートで更新されていたため、リモート版を ${copied} に保存して削除 (${path})`
+        : `ローカルで削除済みのファイルがリモートで更新されていたため、リモート版を破棄して削除 (${path})`,
     );
     changes.push({ path, mode: '100644', type: 'blob', sha: null });
     deleted++;

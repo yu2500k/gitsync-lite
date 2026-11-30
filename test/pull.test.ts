@@ -197,4 +197,24 @@ describe('pull engine', () => {
     expect(second.conflicts).toBe(0);
     expect(second.localChanges).toBe(0);
   });
+
+  it('overwrites the local file without a conflict copy when conflictCopies is false', async () => {
+    const { fs, gh, deps } = setup(emptySyncState(), 'iphone');
+    const syncable = { ...deps, isSyncable: () => true };
+    gh.remoteSet('.obsidian/appearance.json', 'base');
+    const first = await pull(syncable);
+
+    fs.put('.obsidian/appearance.json', 'local');
+    gh.remoteSet('.obsidian/appearance.json', 'remote');
+
+    const second = await pull({
+      ...syncable,
+      state: first.state,
+      conflictCopies: false,
+    });
+
+    expect(fs.text('.obsidian/appearance.json')).toBe('remote');
+    expect(fs.conflictFiles()).toHaveLength(0);
+    expect(second.conflicts).toBe(1);
+  });
 });

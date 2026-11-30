@@ -170,4 +170,23 @@ describe('push engine', () => {
     expect(second.noChanges).toBe(true);
     expect(gh.remotePaths()).toEqual(['dir/a.md', 'dir/b.md']);
   });
+
+  it('overwrites the remote without a conflict copy when conflictCopies is false', async () => {
+    const { fs, gh, deps } = setup(emptySyncState(), 'pc');
+    fs.put('note.md', 'v1');
+    const first = await push(deps);
+
+    fs.put('note.md', 'local');
+    gh.remoteSet('note.md', 'remote');
+
+    const second = await push({
+      ...deps,
+      state: first.state,
+      conflictCopies: false,
+    });
+
+    expect(gh.remoteText('note.md')).toBe('local');
+    expect(second.conflicts).toBe(1);
+    expect(fs.conflictFiles()).toHaveLength(0);
+  });
 });

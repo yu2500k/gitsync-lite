@@ -1,5 +1,7 @@
 export const FIXED_BRANCH = 'main';
 
+export type ConfigSyncMode = 'off' | 'format' | 'all';
+
 export interface SyncSettings {
   token: string;
   owner: string;
@@ -9,6 +11,8 @@ export interface SyncSettings {
   autoPullOnStartup: boolean;
   autoPullOnResume: boolean;
   showFloatingButton: boolean;
+  ctrlSToPush: boolean;
+  configSyncMode: ConfigSyncMode;
   createBackups: boolean;
   excludedPatterns: string[];
 }
@@ -33,6 +37,8 @@ export function defaultSettings(deviceName: string): SyncSettings {
     autoPullOnStartup: true,
     autoPullOnResume: true,
     showFloatingButton: true,
+    ctrlSToPush: true,
+    configSyncMode: 'off',
     createBackups: true,
     excludedPatterns: [...DEFAULT_EXCLUDED_PATTERNS],
   };
@@ -68,6 +74,16 @@ export function mergeSettings(
   }
   if (typeof record.createBackups === 'boolean') {
     merged.createBackups = record.createBackups;
+  }
+  if (typeof record.ctrlSToPush === 'boolean') {
+    merged.ctrlSToPush = record.ctrlSToPush;
+  }
+  if (
+    record.configSyncMode === 'off' ||
+    record.configSyncMode === 'format' ||
+    record.configSyncMode === 'all'
+  ) {
+    merged.configSyncMode = record.configSyncMode;
   }
   if (Array.isArray(record.excludedPatterns)) {
     merged.excludedPatterns = record.excludedPatterns
