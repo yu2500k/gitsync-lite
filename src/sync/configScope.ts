@@ -32,7 +32,8 @@ export function isConfigPath(path: string, mode: ConfigSyncMode): boolean {
   if (mode === 'format') {
     return (
       normalized === '.obsidian/appearance.json' ||
-      normalized.startsWith('.obsidian/snippets/')
+      normalized.startsWith('.obsidian/snippets/') ||
+      normalized.startsWith('.obsidian/themes/')
     );
   }
 

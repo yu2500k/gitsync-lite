@@ -65,8 +65,8 @@ GitHub のトークンを1つ設定するだけで、PC と iPhone の vault を
 | モード | 同期する内容 |
 | --- | --- |
 | しない（既定） | vault の通常ファイルのみ |
-| 書式のみ | `appearance.json` と `snippets/**`（テーマ・スニペット） |
-| すべて | 上記に加えて `themes/**`・`plugins/**` などの設定一式 |
+| 書式のみ | `appearance.json`・`snippets/**`・`themes/**`（テーマ・スニペット） |
+| すべて | 上記に加えて `plugins/**` などの設定一式 |
 
 - どのモードでも、ワークスペース（`workspace.json`）・各プラグインの `data.json`（トークン等）・このプラグイン自身は同期しません
 - 設定ファイルの競合はコピーを作らず、GitHub 側の内容で上書きします

@@ -24,10 +24,15 @@ describe('isConfigPath', () => {
     expect(isConfigPath('.obsidian/themes/foo/theme.css', 'off')).toBe(false);
   });
 
-  it('keeps only appearance and snippets in format mode', () => {
+  it('keeps appearance, snippets and theme files in format mode', () => {
     expect(isConfigPath('.obsidian/appearance.json', 'format')).toBe(true);
     expect(isConfigPath('.obsidian/snippets/a.css', 'format')).toBe(true);
-    expect(isConfigPath('.obsidian/themes/foo/theme.css', 'format')).toBe(false);
+    expect(isConfigPath('.obsidian/themes/space-lab-blog/theme.css', 'format')).toBe(
+      true,
+    );
+    expect(isConfigPath('.obsidian/themes/space-lab-blog/manifest.json', 'format')).toBe(
+      true,
+    );
     expect(isConfigPath('.obsidian/plugins/foo/main.js', 'format')).toBe(false);
     expect(isConfigPath('.obsidian/app.json', 'format')).toBe(false);
   });
