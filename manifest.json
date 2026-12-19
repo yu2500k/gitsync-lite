@@ -1,7 +1,7 @@
 {
   "id": "gitsync-lite",
   "name": "GitSync Lite",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "minAppVersion": "1.4.0",
   "description": "Push/Pull the vault with git commands and show changed file/line counts. Pull and Push buttons included.",
   "author": "yu2500k",
