@@ -1,4 +1,392 @@
-"use strict";var at=Object.defineProperty;var Lt=Object.getOwnPropertyDescriptor;var Dt=Object.getOwnPropertyNames;var Mt=Object.prototype.hasOwnProperty;var Ut=(n,e)=>{for(var t in e)at(n,t,{get:e[t],enumerable:!0})},Gt=(n,e,t,i)=>{if(e&&typeof e=="object"||typeof e=="function")for(let s of Dt(e))!Mt.call(n,s)&&s!==t&&at(n,s,{get:()=>e[s],enumerable:!(i=Lt(e,s))||i.enumerable});return n};var Nt=n=>Gt(at({},"__esModule",{value:!0}),n);var pe={};Ut(pe,{default:()=>rt});module.exports=Nt(pe);var v=require("obsidian");var k="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",Ot=(()=>{let n=new Int16Array(128).fill(-1);for(let e=0;e<k.length;e++)n[k.charCodeAt(e)]=e;return n})();function mt(n){let e=[],t="",i=n.length,s=0;for(;s+2<i;s+=3){let a=n[s]<<16|n[s+1]<<8|n[s+2];t+=k[a>>>18&63]+k[a>>>12&63]+k[a>>>6&63]+k[a&63],t.length>=8192&&(e.push(t),t="")}let r=i-s;if(r===1){let a=n[s]<<16;t+=k[a>>>18&63]+k[a>>>12&63]+"=="}else if(r===2){let a=n[s]<<16|n[s+1]<<8;t+=k[a>>>18&63]+k[a>>>12&63]+k[a>>>6&63]+"="}return e.push(t),e.join("")}function gt(n){let e=n.replace(/[\s\r\n]+/g,"").replace(/-/g,"+").replace(/_/g,"/"),t=e.indexOf("=");if(t>=0&&(e=e.slice(0,t)),e.length%4===1)throw new Error("Invalid base64 string length");let i=new Uint8Array(Math.floor(e.length*3/4)),s=0,r=0,a=0;for(let l=0;l<e.length;l++){let o=e.charCodeAt(l),u=o<128?Ot[o]:-1;if(u<0)throw new Error("Invalid base64 character");r=r<<6|u,a+=6,a>=8&&(a-=8,i[s++]=r>>>a&255)}return s===i.length?i:i.slice(0,s)}var zt=new TextEncoder,fe=new TextDecoder;function K(n){return zt.encode(n)}function N(n){let e=new Uint8Array(n.byteLength);return e.set(n),e.buffer}var B=class extends Error{constructor(e="Network request failed"){super(e),this.name="OfflineError"}},A=class extends Error{constructor(t,i){super(i);this.status=t;this.name="GitHubError"}};function _(n){return n instanceof Error?n.message:String(n)}var jt="https://api.github.com",It="gitsync-lite",J=class{constructor(e,t){this.http=e;this.config=t}get branch(){return this.config.branch}repoPath(){return`${encodeURIComponent(this.config.owner)}/${encodeURIComponent(this.config.repo)}`}refPath(){return`/repos/${this.repoPath()}/git/ref/heads/${this.encodedBranch()}`}refsPath(){return`/repos/${this.repoPath()}/git/refs/heads/${this.encodedBranch()}`}encodedBranch(){return this.config.branch.split("/").map(e=>encodeURIComponent(e)).join("/")}async request(e,t,i,s){let r={Authorization:`Bearer ${this.config.token}`,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":It};i!==void 0&&(r["Content-Type"]="application/json");let a=t;if(s!=null&&s.noCache&&e==="GET"){let o=t.includes("?")?"&":"?";a=`${t}${o}cachebust=${Date.now()}`,r["Cache-Control"]="no-cache",r.Pragma="no-cache"}let l=await this.http.request({url:`${jt}${a}`,method:e,headers:r,body:i===void 0?void 0:JSON.stringify(i)});if(l.status>=200&&l.status<300)return l.json;throw _t(l,e,t)}async getUser(){return this.request("GET","/user")}async getRepo(){return this.request("GET",`/repos/${this.repoPath()}`)}async createRepo(e,t){return this.request("POST","/user/repos",{name:e,private:t,auto_init:!1})}async getHead(){var r,a;let e;try{e=await this.request("GET",this.refPath(),void 0,{noCache:!0})}catch(l){if(l instanceof A&&(l.status===404||l.status===409))return null;throw l}let t=(r=e.object)==null?void 0:r.sha;if(!t)return null;let s=(a=(await this.request("GET",`/repos/${this.repoPath()}/git/commits/${t}`)).tree)==null?void 0:a.sha;if(!s)throw new A(500,"\u30B3\u30DF\u30C3\u30C8\u306E\u30C4\u30EA\u30FC\u3092\u53D6\u5F97\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F");return{commit:t,tree:s}}async getTree(e,t=!0){var r,a;let i=t?"?recursive=1":"",s=await this.request("GET",`/repos/${this.repoPath()}/git/trees/${e}${i}`);return{sha:(r=s.sha)!=null?r:e,tree:(a=s.tree)!=null?a:[],truncated:!!s.truncated}}async getBlob(e){let t=await this.request("GET",`/repos/${this.repoPath()}/git/blobs/${e}`);if(typeof t.content!="string"||t.encoding!=="base64")throw new A(500,`Blob ${e} \u306E\u5F62\u5F0F\u304C\u4E0D\u6B63\u3067\u3059`);return gt(t.content)}async createBlob(e){let t=await this.request("POST",`/repos/${this.repoPath()}/git/blobs`,{content:mt(e),encoding:"base64"});if(!t.sha)throw new A(500,"Blob \u306E\u4F5C\u6210\u306B\u5931\u6557\u3057\u307E\u3057\u305F");return t.sha}async createTree(e,t){let i={tree:t};e&&(i.base_tree=e);let s=await this.request("POST",`/repos/${this.repoPath()}/git/trees`,i);if(!s.sha)throw new A(500,"Tree \u306E\u4F5C\u6210\u306B\u5931\u6557\u3057\u307E\u3057\u305F");return s.sha}async createCommit(e,t,i){let s=await this.request("POST",`/repos/${this.repoPath()}/git/commits`,{message:e,tree:t,parents:i});if(!s.sha)throw new A(500,"\u30B3\u30DF\u30C3\u30C8\u306E\u4F5C\u6210\u306B\u5931\u6557\u3057\u307E\u3057\u305F");return s.sha}async updateRef(e,t=!1){await this.request("PATCH",this.refsPath(),{sha:e,force:t})}async createRef(e){await this.request("POST",`/repos/${this.repoPath()}/git/refs`,{ref:`refs/heads/${this.config.branch}`,sha:e})}};function _t(n,e,t){var a,l;let i=n.json,s=i&&i.message||((a=n.text)==null?void 0:a.slice(0,300))||`HTTP ${n.status}`,r="";switch(n.status){case 401:r="\u30C8\u30FC\u30AF\u30F3\u304C\u7121\u52B9\u304B\u671F\u9650\u5207\u308C\u3067\u3059\u3002\u8A2D\u5B9A\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002";break;case 403:{r=((l=n.headers)==null?void 0:l["x-ratelimit-remaining"])==="0"?"GitHub API \u306E\u30EC\u30FC\u30C8\u5236\u9650\u306B\u9054\u3057\u307E\u3057\u305F\u3002\u3057\u3070\u3089\u304F\u5F85\u3063\u3066\u304B\u3089\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002":"\u6A29\u9650\u4E0D\u8DB3\u306E\u53EF\u80FD\u6027\u304C\u3042\u308A\u307E\u3059\u3002\u30C8\u30FC\u30AF\u30F3\u306B Contents: Read and write \u6A29\u9650\u304C\u3042\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002";break}case 404:r="\u30EA\u30DD\u30B8\u30C8\u30EA/\u30D6\u30E9\u30F3\u30C1\u304C\u898B\u3064\u304B\u3089\u306A\u3044\u304B\u3001\u30C8\u30FC\u30AF\u30F3\u306B\u5BFE\u8C61\u30EA\u30DD\u30B8\u30C8\u30EA\u306E Contents \u6A29\u9650\u304C\u3042\u308A\u307E\u305B\u3093\u3002Owner / Repo / Branch \u3068\u30C8\u30FC\u30AF\u30F3\u306E\u6A29\u9650\uFF08Contents: Read and write\uFF09\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002";break;case 409:r="\u30EA\u30DD\u30B8\u30C8\u30EA\u304C\u7A7A\u3067\u3059\u3002\u521D\u56DE\u4FDD\u5B58\u3067\u521D\u671F\u30B3\u30DF\u30C3\u30C8\u3092\u4F5C\u6210\u3057\u307E\u3059\u3002";break;case 422:r="\u30D6\u30E9\u30F3\u30C1\u304C\u4ED6\u306E\u7AEF\u672B\u3067\u66F4\u65B0\u3055\u308C\u307E\u3057\u305F\u3002\u518D\u8A66\u884C\u3057\u307E\u3059\u3002";break}return new A(n.status,[`${s} [${e} ${t}]`,r].filter(Boolean).join(" / "))}var yt=require("obsidian");var Jt=6e4;function Vt(n){if(!n)return null;try{return JSON.parse(n)}catch(e){return null}}var V=class{async request(e){var i,s;let t;try{let r=new Promise((l,o)=>{t=window.setTimeout(()=>o(new B("\u30EA\u30AF\u30A8\u30B9\u30C8\u304C\u30BF\u30A4\u30E0\u30A2\u30A6\u30C8\u3057\u307E\u3057\u305F")),Jt)}),a=await Promise.race([(0,yt.requestUrl)({url:e.url,method:(i=e.method)!=null?i:"GET",headers:e.headers,body:e.body,throw:!1}),r]);return{status:a.status,text:a.text,json:Vt(a.text),headers:(s=a.headers)!=null?s:{}}}catch(r){throw r instanceof B?r:new B(r instanceof Error?r.message:"\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u30A8\u30E9\u30FC")}finally{t!==void 0&&window.clearTimeout(t)}}};function R(n){let e=[];for(let t of(n||"").replace(/\\/g,"/").split("/"))if(!(!t||t===".")){if(t===".."){e.pop();continue}e.push(t)}return e.join("/")}function L(n){let e=R(n),t=e.lastIndexOf("/");return t<0?"":e.slice(0,t)}function wt(n){let e=R(n),t=e.lastIndexOf("/");return t<0?e:e.slice(t+1)}function Wt(n){let e=wt(n),t=e.lastIndexOf(".");return t<=0?"":e.slice(t)}function St(n){return R(n).split("/").some(e=>e.startsWith(".")&&e!=="."&&e!=="..")}var bt=new Map;function qt(n){let e=bt.get(n);if(e)return e;let t=n.replace(/\\/g,"/"),i=t.startsWith("/");t=t.replace(/^\/+/,""),t.endsWith("/")&&(t+="**");let s=i||t.includes("/"),r="";for(let u=0;u<t.length;u++){let p=t[u];p==="*"?t[u+1]==="*"?t[u+2]==="/"?(r+="(?:.*/)?",u+=2):(r+=".*",u+=1):r+="[^/]*":p==="?"?r+="[^/]":"\\^$.|+()[]{}".includes(p)?r+=`\\${p}`:r+=p}let a=s?"^":"(?:^|.*/)",l=s?"$":"(?:/.*)?$",o=new RegExp(a+r+l);return bt.set(n,o),o}function vt(n,e){let t=R(n);for(let i of e){let s=i.trim();if(!(!s||s.startsWith("#")||s.startsWith("!"))&&qt(s).test(t))return!0}return!1}function ot(n,e,t,i=1){let s=L(n),r=wt(n),a=Wt(r),l=a?r.slice(0,-a.length):r,o=new Date(t),u=f=>String(f).padStart(2,"0"),p=`${o.getFullYear()}${u(o.getMonth()+1)}${u(o.getDate())}-${u(o.getHours())}${u(o.getMinutes())}${u(o.getSeconds())}`,h=(e||"device").replace(/[^\w-]+/g,"_").slice(0,24),y=i>1?`-${i}`:"",w=`${l}.conflict-${h}-${p}${y}${a}`;return s?`${s}/${w}`:w}var X=class{constructor(e,t){this.adapter=e;this.root=t}async save(e,t,i){let s=`${this.root}/${Kt(i)}`,r=R(`${s}/${e}`);await this.ensureDir(L(r)),await this.adapter.writeBinary(r,N(t))}async ensureDir(e){if(!e)return;let t="";for(let i of e.split("/"))t=t?`${t}/${i}`:i,await this.adapter.stat(t)||await this.adapter.mkdir(t)}};function Kt(n){let e=new Date(n),t=i=>String(i).padStart(2,"0");return`${e.getFullYear()}${t(e.getMonth()+1)}${t(e.getDate())}-${t(e.getHours())}${t(e.getMinutes())}${t(e.getSeconds())}-${String(e.getMilliseconds()).padStart(3,"0")}`}var D=require("obsidian");var Y=class{constructor(e,t){this.app=e;this.isIncluded=t}async list(){let e=[],t=".obsidian";if(!await this.app.vault.adapter.exists(t))return e;let i=async s=>{var a,l;let r=await this.app.vault.adapter.list(s);for(let o of r.folders)await i(o);for(let o of r.files){let u=(0,D.normalizePath)(o);if(!this.isIncluded(u))continue;let p=await this.app.vault.adapter.stat(u);!p||p.type!=="file"||e.push({path:u,size:(a=p.size)!=null?a:0,mtime:(l=p.mtime)!=null?l:0})}};return await i(t),e}async stat(e){var s,r;let t=(0,D.normalizePath)(e);if(!this.isIncluded(t))return null;let i=await this.app.vault.adapter.stat(t);return!i||i.type!=="file"?null:{path:t,size:(s=i.size)!=null?s:0,mtime:(r=i.mtime)!=null?r:0}}async read(e){let t=(0,D.normalizePath)(e),i=await this.app.vault.adapter.readBinary(t);return new Uint8Array(i)}async write(e,t){var r;let i=(0,D.normalizePath)(e);await this.ensureDir(L(i)),await this.app.vault.adapter.writeBinary(i,N(t));let s=await this.app.vault.adapter.stat(i);return{path:i,size:t.byteLength,mtime:(r=s==null?void 0:s.mtime)!=null?r:Date.now()}}async remove(e){let t=(0,D.normalizePath)(e);await this.app.vault.adapter.exists(t)&&await this.app.vault.adapter.remove(t)}async exists(e){return this.app.vault.adapter.exists((0,D.normalizePath)(e))}async ensureDir(e){if(!e)return;let t="";for(let i of e.split("/")){t=t?`${t}/${i}`:i;let s=await this.app.vault.adapter.stat(t);if(!s)await this.app.vault.adapter.mkdir(t);else if(s.type!=="folder")throw new Error(`\u30D5\u30A9\u30EB\u30C0\u3092\u4F5C\u6210\u3067\u304D\u307E\u305B\u3093\uFF08\u540C\u540D\u30D5\u30A1\u30A4\u30EB\u304C\u3042\u308A\u307E\u3059\uFF09: ${t}`)}}};var H=require("obsidian");var Z=class{constructor(e){this.app=e}async list(){return this.app.vault.getFiles().map(e=>({path:e.path,size:e.stat.size,mtime:e.stat.mtime}))}async stat(e){var r,a;let t=(0,H.normalizePath)(e),i=this.app.vault.getAbstractFileByPath(t);if(i instanceof H.TFile)return{path:t,size:i.stat.size,mtime:i.stat.mtime};let s=await this.app.vault.adapter.stat(t);return!s||s.type!=="file"?null:{path:t,size:(r=s.size)!=null?r:0,mtime:(a=s.mtime)!=null?a:0}}async read(e){let t=(0,H.normalizePath)(e),i=this.app.vault.getAbstractFileByPath(t);if(i instanceof H.TFile)return new Uint8Array(await this.app.vault.readBinary(i));let s=await this.app.vault.adapter.readBinary(t);return new Uint8Array(s)}async write(e,t){var l;let i=(0,H.normalizePath)(e);await this.ensureDir(L(i));let s=N(t),r=this.app.vault.getAbstractFileByPath(i);if(r instanceof H.TFile)await this.app.vault.modifyBinary(r,s);else{if(r)throw new Error(`\u30D5\u30A1\u30A4\u30EB\u3092\u4F5C\u6210\u3067\u304D\u307E\u305B\u3093\uFF08\u540C\u540D\u30D5\u30A9\u30EB\u30C0\u304C\u3042\u308A\u307E\u3059\uFF09: ${i}`);await this.app.vault.createBinary(i,s)}let a=await this.app.vault.adapter.stat(i);return{path:i,size:t.byteLength,mtime:(l=a==null?void 0:a.mtime)!=null?l:Date.now()}}async remove(e){let t=(0,H.normalizePath)(e),i=this.app.vault.getAbstractFileByPath(t);if(i instanceof H.TFile){await this.app.vault.delete(i,!0);return}await this.app.vault.adapter.exists(t)&&await this.app.vault.adapter.remove(t)}async exists(e){let t=(0,H.normalizePath)(e);return this.app.vault.getAbstractFileByPath(t)?!0:this.app.vault.adapter.exists(t)}async ensureDir(e){if(!e)return;let t="";for(let i of e.split("/")){t=t?`${t}/${i}`:i;let s=await this.app.vault.adapter.stat(t);if(!s)await this.app.vault.adapter.mkdir(t);else if(s.type!=="folder")throw new Error(`\u30D5\u30A9\u30EB\u30C0\u3092\u4F5C\u6210\u3067\u304D\u307E\u305B\u3093\uFF08\u540C\u540D\u30D5\u30A1\u30A4\u30EB\u304C\u3042\u308A\u307E\u3059\uFF09: ${t}`)}}};function Pt(n,e){return(n<<e|n>>>32-e)>>>0}function Xt(n){let e=n.length,t=e+1,s=t+(56-t%64+64)%64+8,r=new Uint8Array(s);r.set(n),r[e]=128;let a=e*8,l=Math.floor(a/4294967296),o=a>>>0;r[s-8]=l>>>24&255,r[s-7]=l>>>16&255,r[s-6]=l>>>8&255,r[s-5]=l&255,r[s-4]=o>>>24&255,r[s-3]=o>>>16&255,r[s-2]=o>>>8&255,r[s-1]=o&255;let u=1732584193,p=4023233417,h=2562383102,y=271733878,w=3285377520,f=new Uint32Array(80);for(let P=0;P<s;P+=64){for(let d=0;d<16;d++){let S=P+d*4;f[d]=(r[S]<<24|r[S+1]<<16|r[S+2]<<8|r[S+3])>>>0}for(let d=16;d<80;d++)f[d]=Pt(f[d-3]^f[d-8]^f[d-14]^f[d-16],1);let E=u,c=p,b=h,x=y,$=w;for(let d=0;d<80;d++){let S,g;d<20?(S=c&b|~c&x,g=1518500249):d<40?(S=c^b^x,g=1859775393):d<60?(S=c&b|c&x|b&x,g=2400959708):(S=c^b^x,g=3395469782);let F=((E<<5|E>>>27)>>>0)+(S>>>0)+$+g+f[d]>>>0;$=x,x=b,b=Pt(c,30),c=E,E=F}u=u+E>>>0,p=p+c>>>0,h=h+b>>>0,y=y+x>>>0,w=w+$>>>0}return[u,p,h,y,w].map(P=>P.toString(16).padStart(8,"0")).join("")}function O(n){let e=K(`blob ${n.length}\0`),t=new Uint8Array(e.length+n.length);return t.set(e,0),t.set(n,e.length),Xt(t)}var Yt=50;async function Q(n,e,t,i,s){let r=ot(e,i,s),a=2;for(;await n.exists(r);){if(a>Yt)throw new Error(`\u7AF6\u5408\u30D5\u30A1\u30A4\u30EB\u540D\u3092\u6C7A\u5B9A\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${e}`);r=ot(e,i,s,a++)}return await n.write(r,t),r}async function tt(n,e){let t=await n.getTree(e,!0);if(!t.truncated)return Zt(t.tree,"");let i=new Map,s=async(r,a)=>{var o;let l=await n.getTree(r,!1);for(let u of l.tree){let p=a?`${a}/${u.path}`:u.path;u.type==="tree"?await s(u.sha,p):u.type==="blob"&&i.set(p,{path:p,sha:u.sha,size:(o=u.size)!=null?o:0})}};return await s(e,""),i}function Zt(n,e){var i;let t=new Map;for(let s of n){if(s.type!=="blob")continue;let r=e?`${e}/${s.path}`:s.path;t.set(r,{path:r,sha:s.sha,size:(i=s.size)!=null?i:0})}return t}var M=1,xt=200;function W(){return{version:M,lastSync:0,commit:null,files:{},journal:[]}}function Et(n){let e=W();if(!n||typeof n!="object")return e;let t=n,i={};if(t.files&&typeof t.files=="object")for(let[r,a]of Object.entries(t.files)){if(!a||typeof a!="object")continue;let l=a;if(typeof l.sha!="string")continue;let o=R(r);o&&(i[o]={sha:l.sha,size:Number(l.size)||0,mtime:Number(l.mtime)||0})}let s=[];if(Array.isArray(t.journal))for(let r of t.journal){if(!r||typeof r!="object")continue;let a=r;if(typeof a.message!="string")continue;let l=a.kind;["pull","push","conflict","error","info"].includes(l)&&s.push({time:Number(a.time)||0,kind:l,message:a.message})}return{version:M,lastSync:Number(t.lastSync)||0,commit:typeof t.commit=="string"?t.commit:null,files:i,journal:s.slice(-xt)}}function At(n,e,t=xt){let i=n.concat(e);return i.length>t?i.slice(i.length-t):i}function q(n,e){return n.size===e.size&&Math.abs(n.mtime-e.mtime)<=1}async function lt(n){let{api:e,fs:t,state:i,now:s,deviceName:r,isSyncable:a,backup:l,log:o}=n,u=null;try{u=await e.getHead()}catch(c){if(!(c instanceof A&&c.status===404))throw c}if(!u){try{await e.getRepo()}catch(c){throw c instanceof A&&c.status===404?new A(404,"\u30EA\u30DD\u30B8\u30C8\u30EA\u304C\u898B\u3064\u304B\u308A\u307E\u305B\u3093\u3002Owner / Repo \u306E\u8A2D\u5B9A\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002"):c}return{state:{...i,version:M,lastSync:s},headCommit:null,downloaded:0,deleted:0,conflicts:0,localChanges:0,remoteEmpty:!0}}let p=await tt(e,u.tree),h={},y=0,w=0,f=0,P=0,E=new Map;for(let c of[...p.keys()].sort()){if(!a(c))continue;let b=c.toLowerCase(),x=E.get(b);if(x!==void 0){o==null||o("info",`\u5927\u6587\u5B57\u5C0F\u6587\u5B57\u304C\u885D\u7A81\u3059\u308B\u305F\u3081\u30B9\u30AD\u30C3\u30D7: ${c}\uFF08${x}\uFF09`);continue}E.set(b,c);let $=p.get(c),d=i.files[c],S=await Qt(t,c,d);if(!(!d||d.sha!==$.sha)){S.exists?S.modified?(P++,h[c]=d):h[c]=S.stat?{sha:d.sha,size:S.stat.size,mtime:S.stat.mtime}:d:(d&&P++,h[c]=d);continue}if(!S.exists){d?(h[c]=await et(e,t,$),y++,f++,o==null||o("conflict",`\u30ED\u30FC\u30AB\u30EB\u3067\u524A\u9664\u6E08\u307F\u3060\u3063\u305F\u304C\u30EA\u30E2\u30FC\u30C8\u3067\u66F4\u65B0\u3055\u308C\u3066\u3044\u305F\u305F\u3081\u5FA9\u5143: ${c}`)):(h[c]=await et(e,t,$),y++);continue}if(!(!d||S.sha!==d.sha)){h[c]=await et(e,t,$),y++;continue}if(S.sha===$.sha){h[c]=te($.sha,await t.stat(c));continue}let T=await t.read(c);if(l)try{await l(c,T)}catch(G){}let C=null;n.conflictCopies!==!1&&(C=await Q(t,c,T,r,s)),h[c]=await et(e,t,$),y++,f++,o==null||o("conflict",C?`\u7AF6\u5408: \u30EA\u30E2\u30FC\u30C8\u7248\u3092\u63A1\u7528\u3057\u3001\u30ED\u30FC\u30AB\u30EB\u7248\u3092 ${C} \u306B\u4FDD\u5B58 (${c})`:`\u7AF6\u5408: \u30EA\u30E2\u30FC\u30C8\u7248\u3067\u4E0A\u66F8\u304D\u3057\u307E\u3057\u305F\uFF08\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7\u6E08\u307F\uFF09: ${c}`)}for(let c of Object.keys(i.files).sort()){if(p.has(c)||!a(c))continue;let b=i.files[c],x=await t.stat(c);if(!x)continue;if(q(x,b)){await $t(t,c,l),w++;continue}let $=await t.read(c);O($)===b.sha?(await $t(t,c,l),w++):(f++,P++,o==null||o("conflict",`\u30EA\u30E2\u30FC\u30C8\u3067\u524A\u9664\u3055\u308C\u3066\u3044\u305F\u304C\u30ED\u30FC\u30AB\u30EB\u5909\u66F4\u3092\u4FDD\u6301: ${c}`))}for(let c of await t.list()){let b=R(c.path);!b||!a(b)||p.has(b)||i.files[b]||P++}return{state:{version:M,lastSync:s,commit:u.commit,files:h,journal:i.journal},headCommit:u.commit,downloaded:y,deleted:w,conflicts:f,localChanges:P,remoteEmpty:!1}}async function Qt(n,e,t){let i=await n.stat(e);if(!i)return{exists:!1,modified:!1,sha:null,stat:null};if(t&&q(i,t))return{exists:!0,modified:!1,sha:t.sha,stat:i};let s=O(await n.read(e));return{exists:!0,modified:!t||s!==t.sha,sha:s,stat:i}}async function et(n,e,t){let i=await n.getBlob(t.sha),s=O(i);if(s!==t.sha)throw new Error(`Blob \u306E\u691C\u8A3C\u306B\u5931\u6557\u3057\u307E\u3057\u305F: ${t.path} (expected ${t.sha}, got ${s})`);let r=await e.write(t.path,i);return{sha:t.sha,size:r.size,mtime:r.mtime}}function te(n,e){var t,i;return{sha:n,size:(t=e==null?void 0:e.size)!=null?t:0,mtime:(i=e==null?void 0:e.mtime)!=null?i:Date.now()}}async function $t(n,e,t){if(t)try{await t(e,await n.read(e))}catch(i){}await n.remove(e)}async function ee(n,e){return O(await n.read(e))}async function Rt(n,e,t){let i=new Map;for(let s of await n.list()){let r=R(s.path);if(!r||!t(r))continue;let a=e.files[r],l=a&&q(s,a)?a.sha:await ee(n,r);i.set(r,{path:r,size:s.size,mtime:s.mtime,sha:l})}return i}async function ct(n){var i,s;let e=(i=n.maxAttempts)!=null?i:4,t=new Map;for(let r=1;;r++)try{return await ie(n,t)}catch(a){if(a instanceof A&&(a.status===422||a.status===409)&&r<e){(s=n.log)==null||s.call(n,"info",`\u30D6\u30E9\u30F3\u30C1\u304C\u4ED6\u306E\u7AEF\u672B\u3067\u66F4\u65B0\u3055\u308C\u3066\u3044\u305F\u305F\u3081\u518D\u8A66\u884C\u3057\u307E\u3059 (${r}/${e})`),await re(Math.min(2e3,300*2**(r-1)));continue}throw a}}async function ie(n,e){let{api:t,fs:i,state:s,now:r,deviceName:a,isSyncable:l,log:o}=n,u=await t.getHead(),p=u?await tt(t,u.tree):new Map,h=new Set;for(let g of p.values())h.add(g.sha);let y=await Rt(i,s,l),w={};for(let[g,F]of y)w[g]={sha:F.sha,size:F.size,mtime:F.mtime};let f=[],P=new Set,E=0,c=0,b=0;for(let[g,F]of y){let T=s.files[g];if(T&&T.sha===F.sha)continue;let C=p.get(g);if(!(C&&C.sha===F.sha)){if(C)if(T){if(C.sha!==T.sha){let G=n.conflictCopies===!1?null:await ut(n,g,C,e);b++,o==null||o("conflict",G?`\u30EA\u30E2\u30FC\u30C8\u3082\u66F4\u65B0\u3055\u308C\u3066\u3044\u305F\u305F\u3081\u3001\u30EA\u30E2\u30FC\u30C8\u7248\u3092 ${G} \u306B\u4FDD\u5B58\u3057\u30ED\u30FC\u30AB\u30EB\u7248\u3092\u63A1\u7528 (${g})`:`\u30EA\u30E2\u30FC\u30C8\u3082\u66F4\u65B0\u3055\u308C\u3066\u3044\u305F\u305F\u3081\u3001\u30ED\u30FC\u30AB\u30EB\u7248\u3067\u4E0A\u66F8\u304D (${g})`)}}else{let G=n.conflictCopies===!1?null:await ut(n,g,C,e);b++,o==null||o("conflict",G?`\u540C\u3058\u30D1\u30B9\u304C\u30EA\u30E2\u30FC\u30C8\u306B\u3082\u5B58\u5728\u3057\u305F\u305F\u3081\u3001\u30EA\u30E2\u30FC\u30C8\u7248\u3092 ${G} \u306B\u4FDD\u5B58 (${g})`:`\u540C\u3058\u30D1\u30B9\u304C\u30EA\u30E2\u30FC\u30C8\u306B\u3082\u5B58\u5728\u3057\u305F\u305F\u3081\u3001\u30ED\u30FC\u30AB\u30EB\u7248\u3067\u4E0A\u66F8\u304D (${g})`)}else T&&(b++,o==null||o("conflict",`\u30EA\u30E2\u30FC\u30C8\u3067\u524A\u9664\u3055\u308C\u3066\u3044\u305F\u30D5\u30A1\u30A4\u30EB\u3092\u30ED\u30FC\u30AB\u30EB\u7248\u3067\u5FA9\u5143: ${g}`));await se(t,i,F,h,P),f.push({path:g,mode:"100644",type:"blob",sha:F.sha}),E++}}for(let g of Object.keys(s.files).sort()){if(!l(g)||y.has(g))continue;let F=s.files[g],T=p.get(g);if(!T)continue;if(T.sha===F.sha){f.push({path:g,mode:"100644",type:"blob",sha:null}),c++;continue}let C=n.conflictCopies===!1?null:await ut(n,g,T,e);b++,o==null||o("conflict",C?`\u30ED\u30FC\u30AB\u30EB\u3067\u524A\u9664\u6E08\u307F\u306E\u30D5\u30A1\u30A4\u30EB\u304C\u30EA\u30E2\u30FC\u30C8\u3067\u66F4\u65B0\u3055\u308C\u3066\u3044\u305F\u305F\u3081\u3001\u30EA\u30E2\u30FC\u30C8\u7248\u3092 ${C} \u306B\u4FDD\u5B58\u3057\u3066\u524A\u9664 (${g})`:`\u30ED\u30FC\u30AB\u30EB\u3067\u524A\u9664\u6E08\u307F\u306E\u30D5\u30A1\u30A4\u30EB\u304C\u30EA\u30E2\u30FC\u30C8\u3067\u66F4\u65B0\u3055\u308C\u3066\u3044\u305F\u305F\u3081\u3001\u30EA\u30E2\u30FC\u30C8\u7248\u3092\u7834\u68C4\u3057\u3066\u524A\u9664 (${g})`),f.push({path:g,mode:"100644",type:"blob",sha:null}),c++}let x={version:M,lastSync:r,commit:u?u.commit:s.commit,files:w,journal:s.journal};if(f.length===0)return{state:x,headCommit:u?u.commit:null,pushed:0,deleted:0,conflicts:b,noChanges:!0};let $=await t.createTree(u?u.tree:null,f),d=ne(a,E,c),S=await t.createCommit(d,$,u?[u.commit]:[]);return u?await t.updateRef(S,!1):await t.createRef(S),{state:{...x,commit:S},headCommit:S,pushed:E,deleted:c,conflicts:b,noChanges:!1}}async function se(n,e,t,i,s){if(s.has(t.sha)||i.has(t.sha)){s.add(t.sha);return}let r=await e.read(t.path),a=await n.createBlob(r);if(a!==t.sha)throw new Error(`Blob \u306E\u691C\u8A3C\u306B\u5931\u6557\u3057\u307E\u3057\u305F: ${t.path} (expected ${t.sha}, got ${a})`);s.add(t.sha),i.add(t.sha)}async function ut(n,e,t,i){let s=`${e}\0${t.sha}`,r=i.get(s);if(r)return r;let a=await n.api.getBlob(t.sha),l=await Q(n.fs,e,a,n.deviceName,n.now);return i.set(s,l),l}function ne(n,e,t){return`Sync from ${n} (${e} updated, ${t} deleted)`}function re(n){return new Promise(e=>setTimeout(e,n))}var ae=[".obsidian/workspace.json",".obsidian/workspace-mobile.json",".obsidian/plugins/gitsync-lite",".obsidian/plugins/simple-github-sync"],oe=/^\.obsidian\/plugins\/[^/]+\/data\.json$/;function z(n,e){if(e==="off")return!1;let t=R(n);if(!t.startsWith(".obsidian/"))return!1;for(let i of ae)if(t===i||t.startsWith(`${i}/`))return!1;return oe.test(t)?!1:e==="format"?t===".obsidian/appearance.json"||t.startsWith(".obsidian/snippets/")||t.startsWith(".obsidian/themes/"):!0}function pt(n,e){let t={},i={};for(let[r,a]of Object.entries(n.files))r.startsWith(".obsidian/")?z(r,e)&&(i[r]=a):t[r]=a;let s={version:n.version,lastSync:n.lastSync,commit:n.commit,journal:n.journal};return{vault:{...s,files:t},config:{...s,files:i}}}function Ft(n){let e=n[0],t={},i=null,s=0;for(let r of n)Object.assign(t,r.files),r.commit&&(i=r.commit),s=Math.max(s,r.lastSync);return{version:e.version,lastSync:s,commit:i!=null?i:e.commit,files:t,journal:e.journal}}function U(n,e){return n.reduce((t,i)=>t+e(i),0)}function Ct(n){return{state:Ft(n.map(e=>e.state)),downloaded:U(n,e=>e.downloaded),deleted:U(n,e=>e.deleted),conflicts:U(n,e=>e.conflicts),localChanges:U(n,e=>e.localChanges),remoteEmpty:n.every(e=>e.remoteEmpty)}}function Tt(n){return{state:Ft(n.map(e=>e.state)),pushed:U(n,e=>e.pushed),deleted:U(n,e=>e.deleted),conflicts:U(n,e=>e.conflicts),noChanges:n.every(e=>e.noChanges)}}var j="main",it=[".obsidian/workspace.json",".obsidian/workspace-mobile.json",".obsidian/plugins/gitsync-lite/**",".trash/**",".gitsync-lite/**","node_modules/**","**/.DS_Store"];function ht(n){return{token:"",owner:"",repo:"",branch:j,deviceName:n,autoPullOnStartup:!0,autoPullOnResume:!0,showFloatingButton:!0,configSyncMode:"off",createBackups:!0,excludedPatterns:[...it]}}function kt(n,e){if(!e||typeof e!="object")return n;let t=e,i={...n};return typeof t.token=="string"&&(i.token=t.token.trim()),typeof t.owner=="string"&&(i.owner=t.owner.trim()),typeof t.repo=="string"&&(i.repo=t.repo.trim()),i.branch=j,typeof t.deviceName=="string"&&(i.deviceName=t.deviceName.trim()||n.deviceName),typeof t.autoPullOnStartup=="boolean"&&(i.autoPullOnStartup=t.autoPullOnStartup),typeof t.autoPullOnResume=="boolean"&&(i.autoPullOnResume=t.autoPullOnResume),typeof t.showFloatingButton=="boolean"?i.showFloatingButton=t.showFloatingButton:typeof t.showMobileButton=="boolean"&&(i.showFloatingButton=t.showMobileButton),typeof t.createBackups=="boolean"&&(i.createBackups=t.createBackups),(t.configSyncMode==="off"||t.configSyncMode==="format"||t.configSyncMode==="all")&&(i.configSyncMode=t.configSyncMode),Array.isArray(t.excludedPatterns)&&(i.excludedPatterns=t.excludedPatterns.filter(s=>typeof s=="string").map(s=>s.trim()).filter(Boolean)),i}var I=require("obsidian"),le={idle:"save",syncing:"refresh-cw",dirty:"save",error:"alert-triangle",offline:"cloud-off"},ue={idle:"\u4FDD\u5B58\u6E08\u307F",syncing:"\u540C\u671F\u4E2D\u2026",dirty:"\u672A\u4FDD\u5B58\u306E\u5909\u66F4",error:"\u30A8\u30E9\u30FC",offline:"\u30AA\u30D5\u30E9\u30A4\u30F3"},st=class{constructor(e){this.plugin=e;this.statusEl=null;this.statusIcon=null;this.statusText=null;this.fab=null;this.fabIcon=null;this.pullFab=null;this.pullFabIcon=null;this.state="idle";this.label=""}mount(){var e;try{this.statusEl=this.plugin.addStatusBarItem(),this.statusEl.addClass("sgs-status"),this.statusIcon=this.statusEl.createSpan({cls:"sgs-status-icon"}),this.statusText=this.statusEl.createSpan({cls:"sgs-status-text"}),this.statusEl.setAttr("role","button"),this.statusEl.setAttr("tabindex","0"),this.statusEl.addEventListener("click",t=>{t.shiftKey?this.plugin.runFullSync():this.plugin.runPush()}),this.statusEl.addEventListener("contextmenu",t=>{t.preventDefault(),this.plugin.runFullSync()}),this.statusEl.addEventListener("keydown",t=>{(t.key==="Enter"||t.key===" ")&&(t.preventDefault(),this.plugin.runPush())}),(e=this.statusEl.parentElement)==null||e.appendChild(this.statusEl)}catch(t){this.statusEl=null,this.statusIcon=null,this.statusText=null}this.refresh()}refresh(){var t;let e=this.plugin.settings.showFloatingButton;e&&!this.fab&&this.createFab(),!e&&this.fab&&(this.fab.remove(),this.fab=null,this.fabIcon=null,(t=this.pullFab)==null||t.remove(),this.pullFab=null,this.pullFabIcon=null),this.render()}setState(e,t=""){this.state=e,this.label=t,this.render()}render(){let e=le[this.state],t=this.label||ue[this.state];if(this.statusEl){for(let s of["is-dirty","is-syncing","is-error","is-offline"])this.statusEl.toggleClass(s,ft(this.state)===s);let i=this.plugin.state.lastSync?new Date(this.plugin.state.lastSync).toLocaleString():"\u672A\u540C\u671F";this.statusEl.setAttr("aria-label",`GitHub\u540C\u671F: ${t}`),this.statusEl.setAttr("title",`${t}\uFF08\u6700\u7D42\u540C\u671F: ${i} / \u30AF\u30EA\u30C3\u30AF: \u4FDD\u5B58 / Shift+\u30AF\u30EA\u30C3\u30AF: \u5B8C\u5168\u540C\u671F\uFF09`)}if(this.statusIcon&&(0,I.setIcon)(this.statusIcon,e),this.statusText&&this.statusText.setText(t),this.fab){for(let i of["is-dirty","is-syncing","is-error","is-offline"])this.fab.toggleClass(i,ft(this.state)===i);this.fab.setAttr("aria-label",`GitHub\u306B\u4FDD\u5B58 (${t})`),this.fab.setAttr("title",`GitHub\u306B\u4FDD\u5B58 (${t})`),this.fabIcon&&(0,I.setIcon)(this.fabIcon,e)}if(this.pullFab){for(let i of["is-dirty","is-syncing","is-error","is-offline"])this.pullFab.toggleClass(i,ft(this.state)===i);this.pullFab.setAttr("aria-label","GitHub\u304B\u3089\u53D6\u5F97 (Pull)"),this.pullFab.setAttr("title","GitHub\u304B\u3089\u53D6\u5F97 (Pull)"),this.pullFabIcon&&(0,I.setIcon)(this.pullFabIcon,"refresh-cw")}}destroy(){var e,t,i;(e=this.statusEl)==null||e.remove(),this.statusEl=null,(t=this.fab)==null||t.remove(),this.fab=null,(i=this.pullFab)==null||i.remove(),this.pullFab=null}createFab(){let e=["sgs-fab"];I.Platform.isMobile||e.push("sgs-fab--desktop"),this.fab=document.body.createDiv({cls:e.join(" "),attr:{role:"button",tabindex:"0","aria-label":"GitHub\u306B\u4FDD\u5B58"}}),this.fabIcon=this.fab.createSpan({cls:"sgs-fab-icon"}),this.fab.addEventListener("click",()=>void this.plugin.runPush()),this.fab.addEventListener("contextmenu",t=>{t.preventDefault(),this.plugin.runFullSync()}),this.fab.addEventListener("keydown",t=>{(t.key==="Enter"||t.key===" ")&&(t.preventDefault(),this.plugin.runPush())}),this.pullFab=document.body.createDiv({cls:[...e,"sgs-fab--pull"].join(" "),attr:{role:"button",tabindex:"0","aria-label":"GitHub\u304B\u3089\u53D6\u5F97 (Pull)"}}),this.pullFabIcon=this.pullFab.createSpan({cls:"sgs-fab-icon"}),this.pullFab.addEventListener("click",()=>void this.plugin.runPull()),this.pullFab.addEventListener("keydown",t=>{(t.key==="Enter"||t.key===" ")&&(t.preventDefault(),this.plugin.runPull())})}};function ft(n){switch(n){case"dirty":return"is-dirty";case"syncing":return"is-syncing";case"error":return"is-error";case"offline":return"is-offline";default:return""}}var m=require("obsidian");var Ht=/^[A-Za-z0-9._-]+$/;function Bt(n){let e=(n||"").trim();if(!e)return null;let t=e;/^(www\.)?github\.com\//i.test(t)&&(t=`https://${t}`);let i;if(/^[a-z][a-z0-9+.-]*:\/\//i.test(t)){let u;try{u=new URL(t)}catch(p){return null}if(!/^(www\.)?github\.com$/i.test(u.hostname))return null;i=decodeURIComponent(u.pathname)}else if(/^git@github\.com:/i.test(t))i=t.slice(15);else if(/^[^/\s]+\/[^/\s]+/.test(t))i=t;else return null;i=i.split("?")[0].split("#")[0];let s=i.split("/").map(u=>u.trim()).filter(Boolean);if(s.length<2)return null;let r=s[0],a=s[1].replace(/\.git$/i,"");if(!Ht.test(r)||!Ht.test(a)||r==="."||r===".."||a==="."||a==="..")return null;let l,o=s[2];return(o==="tree"||o==="commits")&&s.length>=4?l=s.slice(3).join("/"):o==="blob"&&s.length>=5&&(l=s[3]),l?{owner:r,repo:a,branch:l}:{owner:r,repo:a}}var nt=class extends m.PluginSettingTab{constructor(t,i){super(t,i);this.plugin=i;this.urlHint=null}display(){let{containerEl:t}=this;t.empty(),t.addClass("sgs-settings"),this.urlHint=null,t.createEl("p",{cls:"sgs-settings-intro",text:"1\u3064\u306EGitHub\u30C8\u30FC\u30AF\u30F3\u3067 iPhone / PC \u306E vault \u3092\u540C\u671F\u3057\u307E\u3059\u3002\u8D77\u52D5\u6642\u306B\u81EA\u52D5\u3067 pull \u3057\u3001\u4FDD\u5B58\u30DC\u30BF\u30F3\u3067 push \u3057\u307E\u3059\u3002"}),this.renderStatus(t),this.renderConnection(t),this.renderBehavior(t),this.renderExclusions(t),this.renderDangerZone(t)}renderStatus(t){let i=this.plugin.settings,s=this.plugin.state,r=t.createDiv({cls:"sgs-settings-status"}),a=s.lastSync?new Date(s.lastSync).toLocaleString():"\u672A\u540C\u671F";r.createEl("div",{cls:"sgs-repo-line",text:`\u30EA\u30E2\u30FC\u30C8: ${i.owner||"(\u672A\u8A2D\u5B9A)"}/${i.repo||"(\u672A\u8A2D\u5B9A)"} @ ${i.branch||"main"}`}),r.createEl("div",{text:`\u6700\u7D42\u540C\u671F: ${a}`}),r.createEl("div",{text:`\u8FFD\u8DE1\u30D5\u30A1\u30A4\u30EB: ${Object.keys(s.files).length} \u4EF6`}),s.commit&&r.createEl("div",{text:`\u76F4\u8FD1\u306E\u30B3\u30DF\u30C3\u30C8: ${s.commit.slice(0,10)}`}),new m.Setting(t).setName("\u4ECA\u3059\u3050\u540C\u671F").setDesc("Pull \u306FGitHub\u306E\u5185\u5BB9\u3092\u53D6\u5F97\u3001Push \u306F\u30ED\u30FC\u30AB\u30EB\u306E\u5909\u66F4\u3092\u4FDD\u5B58\u3057\u307E\u3059\u3002").addButton(l=>l.setButtonText("Pull").onClick(()=>void this.plugin.runPull())).addButton(l=>l.setButtonText("Push (\u4FDD\u5B58)").onClick(()=>void this.plugin.runPush())).addButton(l=>l.setButtonText("\u5B8C\u5168\u540C\u671F").setCta().onClick(()=>void this.plugin.runFullSync()))}renderConnection(t){new m.Setting(t).setName("\u63A5\u7D9A").setHeading();let i=this.plugin.settings,s=null,r=null,a=null,l=i.owner&&i.repo?`https://github.com/${i.owner}/${i.repo}`:"";new m.Setting(t).setName("\u30EA\u30DD\u30B8\u30C8\u30EAURL").setDesc("GitHub\u306E\u30EA\u30DD\u30B8\u30C8\u30EAURL\u3092\u8CBC\u308A\u4ED8\u3051\u308B\u3060\u3051\u3067\u3001\u30AA\u30FC\u30CA\u30FC\u3068\u30EA\u30DD\u30B8\u30C8\u30EA\u3092\u81EA\u52D5\u5165\u529B\u3057\u307E\u3059\uFF08\u30D6\u30E9\u30F3\u30C1\u306F main \u56FA\u5B9A\uFF09\u3002").addText(o=>{s=o,o.setPlaceholder("https://github.com/yu2500k/test-vault").setValue(l).onChange(async u=>{var y,w,f;if(!u.trim()){(y=this.urlHint)==null||y.setText("");return}let p=Bt(u);if(!p){(w=this.urlHint)==null||w.setText("URL\u3092\u8A8D\u8B58\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F\uFF08\u4F8B: https://github.com/owner/repo\uFF09");return}let h=this.plugin.settings;h.owner=p.owner,h.repo=p.repo,await this.plugin.saveSettings(),r==null||r.setValue(h.owner),a==null||a.setValue(h.repo),(f=this.urlHint)==null||f.setText(`\u2192 ${h.owner}/${h.repo}\uFF08\u30D6\u30E9\u30F3\u30C1: main\uFF09`),this.refreshStatusLine()})}),this.urlHint=t.createDiv({cls:"sgs-url-hint"}),new m.Setting(t).setName("GitHub\u30C8\u30FC\u30AF\u30F3").setDesc("Fine-grained PAT\uFF08\u5BFE\u8C61\u30EA\u30DD\u30B8\u30C8\u30EA\u306E Contents: Read and write\uFF09\u3092\u63A8\u5968\u3002\u3053\u306E\u7AEF\u672B\u306E data.json \u306B\u306E\u307F\u4FDD\u5B58\u3055\u308C\u3001\u540C\u671F\u5BFE\u8C61\u5916\u3067\u3059\u3002").addText(o=>{o.inputEl.type="password",o.setPlaceholder("github_pat_...").setValue(this.plugin.settings.token).onChange(async u=>{this.plugin.settings.token=u.trim(),await this.plugin.saveSettings()})}),new m.Setting(t).setName("\u30AA\u30FC\u30CA\u30FC").setDesc("URL\u304B\u3089\u81EA\u52D5\u5165\u529B\u3055\u308C\u307E\u3059\u3002\u624B\u52D5\u3067\u4FEE\u6B63\u3082\u3067\u304D\u307E\u3059\u3002").addText(o=>{r=o,o.setPlaceholder("your-name").setValue(this.plugin.settings.owner).onChange(async u=>{this.plugin.settings.owner=u.trim(),await this.plugin.saveSettings(),s==null||s.setValue(this.buildRepoUrl()),this.refreshStatusLine()})}),new m.Setting(t).setName("\u30EA\u30DD\u30B8\u30C8\u30EA\u540D").setDesc("URL\u304B\u3089\u81EA\u52D5\u5165\u529B\u3055\u308C\u307E\u3059\u3002\u624B\u52D5\u3067\u4FEE\u6B63\u3082\u3067\u304D\u307E\u3059\u3002").addText(o=>{a=o,o.setPlaceholder("obsidian-vault").setValue(this.plugin.settings.repo).onChange(async u=>{this.plugin.settings.repo=u.trim(),await this.plugin.saveSettings(),s==null||s.setValue(this.buildRepoUrl()),this.refreshStatusLine()})}),new m.Setting(t).setName("\u30D6\u30E9\u30F3\u30C1").setDesc("main \u306B\u56FA\u5B9A\u3055\u308C\u3066\u3044\u307E\u3059\u3002"),new m.Setting(t).setName("\u63A5\u7D9A\u30C6\u30B9\u30C8").setDesc("\u30C8\u30FC\u30AF\u30F3\u30FB\u30EA\u30DD\u30B8\u30C8\u30EA\u30FB\u30D6\u30E9\u30F3\u30C1\u3068\u3001\u66F8\u304D\u8FBC\u307F\u6A29\u9650\uFF08Blob\u4F5C\u6210\u30FBRef\u66F4\u65B0\uFF09\u3092\u78BA\u8A8D\u3057\u307E\u3059\u3002\u30EA\u30DD\u30B8\u30C8\u30EA\u306E\u5185\u5BB9\u306F\u5909\u66F4\u3055\u308C\u307E\u305B\u3093\u3002").addButton(o=>o.setButtonText("\u30C6\u30B9\u30C8").onClick(async()=>{o.setDisabled(!0);try{new m.Notice(await this.plugin.testConnection(),6e3)}catch(u){new m.Notice(`\u63A5\u7D9A\u3067\u304D\u307E\u305B\u3093: ${_(u)}`,1e4)}finally{o.setDisabled(!1)}})).addButton(o=>o.setButtonText("private\u30EA\u30DD\u30B8\u30C8\u30EA\u3092\u4F5C\u6210").onClick(async()=>{o.setDisabled(!0);try{new m.Notice(await this.plugin.createRemoteRepo(),8e3),this.display()}catch(u){new m.Notice(`\u4F5C\u6210\u3067\u304D\u307E\u305B\u3093: ${_(u)}`,1e4)}finally{o.setDisabled(!1)}}))}buildRepoUrl(){let{owner:t,repo:i}=this.plugin.settings;return t&&i?`https://github.com/${t}/${i}`:""}refreshStatusLine(){let t=this.containerEl.querySelector(".sgs-repo-line");if(!t)return;let i=this.plugin.settings;t.setText(`\u30EA\u30E2\u30FC\u30C8: ${i.owner||"(\u672A\u8A2D\u5B9A)"}/${i.repo||"(\u672A\u8A2D\u5B9A)"} @ ${i.branch||"main"}`)}renderBehavior(t){new m.Setting(t).setName("\u52D5\u4F5C").setHeading(),new m.Setting(t).setName("\u8D77\u52D5\u6642\u306BPull\u3059\u308B").setDesc("\u30A2\u30D7\u30EA\u8D77\u52D5\u76F4\u5F8C\u306BGitHub\u306E\u6700\u65B0\u5185\u5BB9\u3092\u53D6\u5F97\u3057\u3001\u30EA\u30E2\u30FC\u30C8\u3067\u524A\u9664\u3055\u308C\u305F\u30D5\u30A1\u30A4\u30EB\u3092\u30ED\u30FC\u30AB\u30EB\u304B\u3089\u3082\u524A\u9664\u3057\u307E\u3059\u3002\u30AA\u30D5\u30E9\u30A4\u30F3\u6642\u306F\u30B9\u30AD\u30C3\u30D7\u3057\u307E\u3059\u3002").addToggle(i=>i.setValue(this.plugin.settings.autoPullOnStartup).onChange(async s=>{this.plugin.settings.autoPullOnStartup=s,await this.plugin.saveSettings()})),new m.Setting(t).setName("\u30A2\u30D7\u30EA\u306B\u623B\u3063\u305F\u3068\u304D\u3082Pull\u3059\u308B").setDesc("iPhone\u3067\u30A2\u30D7\u30EA\u3092\u958B\u304D\u76F4\u3057\u305F\u3068\u304D\u3084\u3001PC\u3067Obsidian\u306E\u30A6\u30A3\u30F3\u30C9\u30A6\u306B\u623B\u3063\u305F\u3068\u304D\u306B\u6700\u65B0\u3092\u53D6\u5F97\u3057\u307E\u3059\uFF085\u79D2\u4EE5\u4E0A\u96E2\u308C\u3066\u3044\u305F\u5834\u5408\u30FB\u6700\u77ED2\u5206\u9593\u9694\uFF09\u3002").addToggle(i=>i.setValue(this.plugin.settings.autoPullOnResume).onChange(async s=>{this.plugin.settings.autoPullOnResume=s,await this.plugin.saveSettings()})),new m.Setting(t).setName("\u30C7\u30D0\u30A4\u30B9\u540D").setDesc("\u7AF6\u5408\u30D5\u30A1\u30A4\u30EB\u540D\u306B\u4F7F\u308F\u308C\u307E\u3059\uFF08\u4F8B: note.conflict-iphone-...md\uFF09").addText(i=>i.setPlaceholder("iphone").setValue(this.plugin.settings.deviceName).onChange(async s=>{this.plugin.settings.deviceName=s.trim()||"device",await this.plugin.saveSettings()})),new m.Setting(t).setName("\u4FDD\u5B58\u30DC\u30BF\u30F3\u3092\u8868\u793A\uFF08PC\u30FB\u30E2\u30D0\u30A4\u30EB\uFF09").setDesc("\u753B\u9762\u53F3\u4E0B\u306B\u4FDD\u5B58\uFF08Push\uFF09\u30DC\u30BF\u30F3\u3092\u8868\u793A\u3057\u307E\u3059\u3002\u7DE8\u96C6\u4E2D\u3044\u3064\u3067\u3082\u62BC\u305B\u307E\u3059\u3002").addToggle(i=>i.setValue(this.plugin.settings.showFloatingButton).onChange(async s=>{this.plugin.settings.showFloatingButton=s,await this.plugin.saveSettings()})),new m.Setting(t).setName("\u8A2D\u5B9A\u30D5\u30A1\u30A4\u30EB\u3092\u540C\u671F").setDesc("Pull\u6642\u306B\u30C6\u30FC\u30DE\u30FB\u30B9\u30CB\u30DA\u30C3\u30C8\u30FB\u30D7\u30E9\u30B0\u30A4\u30F3\u306A\u3069\u3092\u53D6\u308A\u8FBC\u3080\u7BC4\u56F2\u3092\u9078\u3073\u307E\u3059\u3002\u30EF\u30FC\u30AF\u30B9\u30DA\u30FC\u30B9\u3068\u5404\u30D7\u30E9\u30B0\u30A4\u30F3\u306E data.json\uFF08\u30C8\u30FC\u30AF\u30F3\u7B49\uFF09\u306F\u540C\u671F\u3055\u308C\u307E\u305B\u3093\u3002").addDropdown(i=>i.addOption("off","\u3057\u306A\u3044").addOption("format","\u66F8\u5F0F\u306E\u307F\uFF08\u30C6\u30FC\u30DE\u30FB\u30B9\u30CB\u30DA\u30C3\u30C8\uFF09").addOption("all","\u3059\u3079\u3066\uFF08\u30D7\u30E9\u30B0\u30A4\u30F3\u3092\u542B\u3080\uFF09").setValue(this.plugin.settings.configSyncMode).onChange(async s=>{this.plugin.settings.configSyncMode=s,await this.plugin.saveSettings()})),new m.Setting(t).setName("\u4E0A\u66F8\u304D\u524D\u306B\u30D0\u30C3\u30AF\u30A2\u30C3\u30D7").setDesc("Pull/Push\u3067\u4E0A\u66F8\u304D\u30FB\u524A\u9664\u3059\u308B\u524D\u306B\u3001\u5143\u306E\u5185\u5BB9\u3092 .obsidian/plugins/gitsync-lite/backups \u306B\u4FDD\u5B58\u3057\u307E\u3059\u3002").addToggle(i=>i.setValue(this.plugin.settings.createBackups).onChange(async s=>{this.plugin.settings.createBackups=s,await this.plugin.saveSettings()}))}renderExclusions(t){new m.Setting(t).setName("\u9664\u5916").setHeading(),new m.Setting(t).setName("\u540C\u671F\u304B\u3089\u9664\u5916\u3059\u308B\u30D1\u30BF\u30FC\u30F3").setDesc("1\u884C\u306B1\u3064\u3002glob\u5F62\u5F0F\uFF08\u4F8B: *.canvas, private/**, attachments/large/**\uFF09\u3002").addTextArea(i=>{i.inputEl.rows=8,i.setPlaceholder(`*.canvas
-private/**`).setValue(this.plugin.settings.excludedPatterns.join(`
-`)).onChange(async s=>{this.plugin.settings.excludedPatterns=s.split(`
-`).map(r=>r.trim()).filter(Boolean),await this.plugin.saveSettings()})}),new m.Setting(t).setName("\u9664\u5916\u30D1\u30BF\u30FC\u30F3\u3092\u521D\u671F\u5024\u306B\u623B\u3059").setDesc(it.join(" / ")).addButton(i=>i.setButtonText("\u623B\u3059").onClick(async()=>{this.plugin.settings.excludedPatterns=[...it],await this.plugin.saveSettings(),this.display()}))}renderDangerZone(t){new m.Setting(t).setName("\u30E1\u30F3\u30C6\u30CA\u30F3\u30B9").setHeading(),new m.Setting(t).setName("\u540C\u671F\u72B6\u614B\u3092\u30EA\u30BB\u30C3\u30C8").setDesc("\u6B21\u56DE\u306EPull\u3067\u5168\u30D5\u30A1\u30A4\u30EB\u3092GitHub\u3068\u7167\u5408\u3057\u76F4\u3057\u307E\u3059\u3002\u30ED\u30FC\u30AB\u30EB\u306E\u30D5\u30A1\u30A4\u30EB\u306F\u524A\u9664\u3055\u308C\u307E\u305B\u3093\u3002").addButton(i=>i.setWarning().setButtonText("\u30EA\u30BB\u30C3\u30C8").onClick(()=>{new dt(this.app,"\u540C\u671F\u72B6\u614B\u3092\u30EA\u30BB\u30C3\u30C8\u3057\u307E\u3059\u304B\uFF1F\uFF08\u30ED\u30FC\u30AB\u30EB\u30D5\u30A1\u30A4\u30EB\u306F\u524A\u9664\u3055\u308C\u307E\u305B\u3093\uFF09",()=>{(async()=>(this.plugin.resetSyncState(),await this.plugin.saveState(),new m.Notice("\u540C\u671F\u72B6\u614B\u3092\u30EA\u30BB\u30C3\u30C8\u3057\u307E\u3057\u305F"),this.display()))()}).open()}))}},dt=class extends m.Modal{constructor(t,i,s){super(t);this.message=i;this.onConfirm=s}onOpen(){this.contentEl.createEl("p",{text:this.message}),new m.Setting(this.contentEl).addButton(t=>t.setButtonText("\u30AD\u30E3\u30F3\u30BB\u30EB").onClick(()=>this.close())).addButton(t=>t.setButtonText("\u30EA\u30BB\u30C3\u30C8").setWarning().onClick(()=>{this.close(),this.onConfirm()}))}onClose(){this.contentEl.empty()}};var rt=class extends v.Plugin{constructor(){super(...arguments);this.settings=ht("pc");this.state=W();this.ui=null;this.busy=!1;this.suppressWatch=!1;this.suppressUntil=0;this.dirty=!1;this.pendingLogs=[];this.lastAutoPull=0;this.hiddenAt=0}async onload(){await this.loadSettings(),this.state=await this.loadState(),this.fs=new Z(this.app),this.backups=new X(this.app.vault.adapter,`${this.pluginDir()}/backups`),this.ui=new st(this),this.ui.mount(),this.addSettingTab(new nt(this.app,this)),this.registerCommands(),this.registerVaultEvents(),this.registerAutoPullTriggers(),this.app.workspace.onLayoutReady(()=>{var t;(t=this.ui)==null||t.refresh(),this.startupPull()})}onunload(){var t;(t=this.ui)==null||t.destroy(),this.ui=null}async loadSettings(){let t=await this.loadData();this.settings=kt(ht(ce()),t)}async saveSettings(){var t;await this.saveData(this.settings),(t=this.ui)==null||t.refresh()}async loadState(){try{let t=await this.app.vault.adapter.read(this.statePath());return Et(JSON.parse(t))}catch(t){return W()}}async saveState(){try{let t=this.app.vault.adapter,i=this.pluginDir();await t.exists(i)||await t.mkdir(i),await t.write(this.statePath(),JSON.stringify(this.state,null,2))}catch(t){console.error("[gitsync-lite] failed to save sync state",t)}}resetSyncState(){var t;this.state=W(),this.pendingLogs=[],this.dirty=!1,(t=this.ui)==null||t.setState("idle","\u72B6\u614B\u3092\u30EA\u30BB\u30C3\u30C8")}async testConnection(){let t=this.buildApi();if(!t)throw new Error("\u30C8\u30FC\u30AF\u30F3\u30FB\u30AA\u30FC\u30CA\u30FC\u30FB\u30EA\u30DD\u30B8\u30C8\u30EA\u540D\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");let i=await t.getUser(),s=await t.getRepo(),r=await t.getHead();await t.createBlob(K("gitsync-lite write test")),r&&await t.updateRef(r.commit);let a=r?"\u30D6\u30E9\u30F3\u30C1OK":"\u30D6\u30E9\u30F3\u30C1\u306F\u7A7A\uFF08\u521D\u56DE\u4FDD\u5B58\u3067\u4F5C\u6210\uFF09",l=s.default_branch&&s.default_branch!==j?`\uFF08\u65E2\u5B9A\u30D6\u30E9\u30F3\u30C1\u306F ${s.default_branch}\u3002\u3053\u306E\u30D7\u30E9\u30B0\u30A4\u30F3\u306F main \u56FA\u5B9A\u3067\u3059\uFF09`:"";return`\u63A5\u7D9AOK\uFF08\u8AAD\u307F\u66F8\u304D\uFF09: ${i.login} / ${s.full_name} / ${a}${l}`}async createRemoteRepo(){let t=this.settings;if(!t.token)throw new Error("\u30C8\u30FC\u30AF\u30F3\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");if(!t.repo)throw new Error("\u30EA\u30DD\u30B8\u30C8\u30EA\u540D\u3092\u5165\u529B\u3057\u3066\u304F\u3060\u3055\u3044");let i=new J(new V,{token:t.token,owner:t.owner||"me",repo:t.repo,branch:j}),s=await i.getUser(),r=await i.createRepo(t.repo,!0);return t.owner=s.login,await this.saveSettings(),`\u4F5C\u6210\u3057\u307E\u3057\u305F: ${r.full_name}\uFF08private\uFF09`}async runPull(t={}){var a,l,o,u,p;if(this.busy)return t.startup||new v.Notice("\u540C\u671F\u51E6\u7406\u4E2D\u3067\u3059\u3002\u5B8C\u4E86\u307E\u3067\u304A\u5F85\u3061\u304F\u3060\u3055\u3044\u3002"),!1;let i=this.buildApi();if(!i)return t.startup||new v.Notice("GitHub\u540C\u671F\u306E\u8A2D\u5B9A\uFF08\u30C8\u30FC\u30AF\u30F3\u30FB\u30AA\u30FC\u30CA\u30FC\u30FB\u30EA\u30DD\u30B8\u30C8\u30EA\uFF09\u3092\u5B8C\u4E86\u3057\u3066\u304F\u3060\u3055\u3044\u3002"),(a=this.ui)==null||a.setState("idle","\u672A\u8A2D\u5B9A"),!1;await this.flushActiveEditor(),this.busy=!0,this.suppressWatch=!0,(l=this.ui)==null||l.setState("syncing","Pull\u4E2D\u2026");let s=Date.now(),r=this.dirty;try{let h=[],y=pt(this.state,this.settings.configSyncMode);h.push(await lt({api:i,fs:this.fs,state:y.vault,now:s,deviceName:this.settings.deviceName,isSyncable:P=>this.isSyncable(P),backup:this.backupFn(s),log:(P,E)=>this.log(P,E)}));let w=this.configFs();w&&h.push(await lt({api:i,fs:w,state:y.config,now:s,deviceName:this.settings.deviceName,isSyncable:P=>z(P,this.settings.configSyncMode),backup:this.backupFn(s),log:(P,E)=>this.log(P,E),conflictCopies:!1}));let f=Ct(h);return this.state=this.flushLogs(f.state),await this.saveState(),this.dirty=r||f.conflicts>0||f.localChanges>0,f.remoteEmpty?((o=this.ui)==null||o.setState("idle","\u7A7A\u306E\u30EA\u30DD\u30B8\u30C8\u30EA"),t.startup||new v.Notice("GitHub\u30EA\u30DD\u30B8\u30C8\u30EA\u306F\u307E\u3060\u7A7A\u3067\u3059\u3002\u4FDD\u5B58\u3059\u308B\u3068\u6700\u521D\u306E\u30B3\u30DF\u30C3\u30C8\u3092\u4F5C\u6210\u3057\u307E\u3059\u3002")):((u=this.ui)==null||u.setState(this.dirty?"dirty":"idle",this.dirty?"\u672A\u4FDD\u5B58\u306E\u5909\u66F4":"\u540C\u671F\u6E08\u307F"),f.conflicts>0?new v.Notice(`\u7AF6\u5408\u3092\u691C\u51FA\u3057\u307E\u3057\u305F\uFF08${f.conflicts}\u4EF6\uFF09\u3002.conflict \u30D5\u30A1\u30A4\u30EB\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,9e3):(f.downloaded>0||f.deleted>0)&&new v.Notice(`GitHub\u304B\u3089\u53D6\u5F97\u3057\u307E\u3057\u305F\uFF08\u66F4\u65B0 ${f.downloaded} / \u524A\u9664 ${f.deleted}\uFF09`,t.startup?4e3:6e3)),!0}catch(h){return this.state=this.flushLogs(this.state),await this.saveState(),this.handleError(h,"Pull"),!1}finally{this.busy=!1,this.suppressWatch=!1,this.suppressUntil=Date.now()+750,(p=this.ui)==null||p.render()}}async runPush(){var s,r,a,l;if(this.busy){new v.Notice("\u540C\u671F\u51E6\u7406\u4E2D\u3067\u3059\u3002\u5B8C\u4E86\u307E\u3067\u304A\u5F85\u3061\u304F\u3060\u3055\u3044\u3002");return}let t=this.buildApi();if(!t){new v.Notice("GitHub\u540C\u671F\u306E\u8A2D\u5B9A\uFF08\u30C8\u30FC\u30AF\u30F3\u30FB\u30AA\u30FC\u30CA\u30FC\u30FB\u30EA\u30DD\u30B8\u30C8\u30EA\uFF09\u3092\u5B8C\u4E86\u3057\u3066\u304F\u3060\u3055\u3044\u3002"),(s=this.ui)==null||s.setState("idle","\u672A\u8A2D\u5B9A");return}await this.flushActiveEditor(),this.busy=!0,this.suppressWatch=!0,(r=this.ui)==null||r.setState("syncing","\u4FDD\u5B58\u4E2D\u2026");let i=Date.now();try{let o=[],u=pt(this.state,this.settings.configSyncMode);o.push(await ct({api:t,fs:this.fs,state:u.vault,now:i,deviceName:this.settings.deviceName,isSyncable:y=>this.isSyncable(y),backup:this.backupFn(i),log:(y,w)=>this.log(y,w)}));let p=this.configFs();p&&o.push(await ct({api:t,fs:p,state:u.config,now:i,deviceName:this.settings.deviceName,isSyncable:y=>z(y,this.settings.configSyncMode),backup:this.backupFn(i),log:(y,w)=>this.log(y,w),conflictCopies:!1}));let h=Tt(o);this.state=this.flushLogs(h.state),await this.saveState(),this.dirty=h.conflicts>0,(a=this.ui)==null||a.setState(this.dirty?"dirty":"idle",this.dirty?"\u7AF6\u5408\u3042\u308A":"\u4FDD\u5B58\u6E08\u307F"),h.conflicts>0?new v.Notice(`\u4FDD\u5B58\u3057\u307E\u3057\u305F\u304C\u7AF6\u5408\u3092\u691C\u51FA\u3057\u307E\u3057\u305F\uFF08${h.conflicts}\u4EF6\uFF09\u3002.conflict \u30D5\u30A1\u30A4\u30EB\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,9e3):h.noChanges?new v.Notice("\u5909\u66F4\u306F\u3042\u308A\u307E\u305B\u3093\uFF08\u4FDD\u5B58\u6E08\u307F\uFF09"):new v.Notice(`GitHub\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\uFF08\u66F4\u65B0 ${h.pushed} / \u524A\u9664 ${h.deleted}\uFF09`)}catch(o){this.state=this.flushLogs(this.state),await this.saveState(),this.handleError(o,"Push")}finally{this.busy=!1,this.suppressWatch=!1,this.suppressUntil=Date.now()+750,(l=this.ui)==null||l.render()}}async runFullSync(){await this.runPull()&&await this.runPush()}isSyncable(t){return!St(t)&&!vt(t,this.settings.excludedPatterns)}registerAutoPullTriggers(){this.registerDomEvent(document,"visibilitychange",()=>{if(document.visibilityState==="hidden"){this.hiddenAt=Date.now();return}this.scheduleResumePull()}),this.registerDomEvent(window,"blur",()=>{this.hiddenAt=Date.now()}),this.registerDomEvent(window,"focus",()=>this.scheduleResumePull()),this.register(()=>{this.resumeTimer!==void 0&&window.clearTimeout(this.resumeTimer)})}async startupPull(){var t;if(!this.buildApi()){(t=this.ui)==null||t.setState("idle","\u672A\u8A2D\u5B9A");return}this.settings.autoPullOnStartup&&(this.lastAutoPull=Date.now(),await this.runPull({startup:!0}))}scheduleResumePull(){this.settings.autoPullOnResume&&(this.resumeTimer!==void 0&&window.clearTimeout(this.resumeTimer),this.resumeTimer=window.setTimeout(()=>{this.resumeTimer=void 0,this.autoPullOnResume()},1500))}async autoPullOnResume(){if(!this.settings.autoPullOnResume||this.busy||!this.buildApi()||!this.hiddenAt)return;let t=Date.now();t-this.hiddenAt<5e3||t-this.lastAutoPull<12e4||(this.hiddenAt=0,this.lastAutoPull=t,await this.runPull({startup:!0}))}async flushActiveEditor(){let t=this.app.workspace.getActiveViewOfType(v.MarkdownView);if(t)try{await t.save()}catch(i){}}configFs(){let t=this.settings.configSyncMode;return t==="off"?null:new Y(this.app,i=>z(i,t))}backupFn(t){if(this.settings.createBackups)return(i,s)=>this.backups.save(i,s,t)}buildApi(){let{token:t,owner:i,repo:s}=this.settings;return!t||!i||!s?null:new J(new V,{token:t,owner:i,repo:s,branch:j})}pluginDir(){let t=this.manifest.dir;return t?(0,v.normalizePath)(t):`.obsidian/plugins/${this.manifest.id}`}statePath(){return`${this.pluginDir()}/sync-state.json`}log(t,i){this.pendingLogs.push({time:Date.now(),kind:t,message:i})}flushLogs(t){let i=t.journal;for(let s of this.pendingLogs)i=At(i,s);return this.pendingLogs=[],{...t,journal:i}}handleError(t,i){var a;let s=t instanceof B,r=s?"\u30AA\u30D5\u30E9\u30A4\u30F3\u306E\u3088\u3046\u3067\u3059\u3002\u30CD\u30C3\u30C8\u30EF\u30FC\u30AF\u63A5\u7D9A\u3092\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002":_(t);console.error(`[gitsync-lite] ${i} failed`,t),this.log("error",`${i}: ${r}`),this.state=this.flushLogs(this.state),this.saveState(),new v.Notice(`${i}\u3067\u304D\u307E\u305B\u3093\u3067\u3057\u305F: ${r}`,s?5e3:9e3),(a=this.ui)==null||a.setState(s?"offline":"error",s?"\u30AA\u30D5\u30E9\u30A4\u30F3":"\u30A8\u30E9\u30FC")}registerCommands(){this.addCommand({id:"pull",name:"GitHub\u304B\u3089\u53D6\u5F97 (Pull)",callback:()=>void this.runPull()}),this.addCommand({id:"push",name:"GitHub\u3078\u4FDD\u5B58 (Push)",callback:()=>void this.runPush()}),this.addCommand({id:"full-sync",name:"GitHub\u3068\u5B8C\u5168\u540C\u671F (Pull + Push)",callback:()=>void this.runFullSync()}),this.addRibbonIcon("save","GitHub\u3078\u4FDD\u5B58 (Push)",()=>void this.runPush()),this.addRibbonIcon("refresh-cw","GitHub\u304B\u3089\u53D6\u5F97 (Pull)",()=>void this.runPull())}registerVaultEvents(){let t=i=>{var s;this.busy||this.suppressWatch||Date.now()<this.suppressUntil||i instanceof v.TFile&&!this.isSyncable(i.path)||this.dirty||(this.dirty=!0,(s=this.ui)==null||s.setState("dirty","\u672A\u4FDD\u5B58\u306E\u5909\u66F4"))};this.registerEvent(this.app.vault.on("modify",t)),this.registerEvent(this.app.vault.on("create",t)),this.registerEvent(this.app.vault.on("delete",t)),this.registerEvent(this.app.vault.on("rename",i=>t(i)))}};function ce(){return v.Platform.isMobile?v.Platform.isIosApp?"iphone":"android":"pc"}
+"use strict";
+
+const { Plugin, PluginSettingTab, Setting, Notice, Platform, setIcon } = require("obsidian");
+const { execFile } = require("child_process");
+
+const DEFAULT_SETTINGS = {
+  repoUrl: "",
+  token: "",
+  branch: "main",
+  showFloatingButton: true,
+  ctrlSToPush: true,
+};
+
+class GitSyncLite extends Plugin {
+  async onload() {
+    this.busy = false;
+    this.settings = Object.assign({}, DEFAULT_SETTINGS, (await this.loadData()) || {});
+    // 旧設定（owner / repo）から URL を補完
+    if (!this.settings.repoUrl && this.settings.owner && this.settings.repo) {
+      this.settings.repoUrl = "https://github.com/" + this.settings.owner + "/" + this.settings.repo;
+    }
+    this.fabEls = [];
+
+    this.statusEl = this.addStatusBarItem();
+    this.statusEl.addClass("sgs-status");
+    this.statusText = this.statusEl.createSpan({ cls: "sgs-status-text", text: "GitSync: 待機" });
+    this.statusEl.addEventListener("click", () => this.runPush());
+
+    this.addRibbonIcon("cloud-upload", "Push（git add/commit/push）", () => this.runPush());
+    this.addRibbonIcon("cloud-download", "Pull（git fetch/reset/clean）", () => this.runPull());
+
+    this.addCommand({
+      id: "git-push",
+      name: "Push（git add -A / commit / push --force）",
+      callback: () => this.runPush(),
+    });
+    this.addCommand({
+      id: "git-pull",
+      name: "Pull（git fetch / reset --hard / clean）",
+      callback: () => this.runPull(),
+    });
+    this.addCommand({
+      id: "git-full-sync",
+      name: "完全同期（Pull → Push）",
+      callback: async () => {
+        await this.runPull();
+        await this.runPush();
+      },
+    });
+
+    this.addSettingTab(new GitSyncLiteSettingTab(this.app, this));
+
+    this.setupFab();
+
+    this.registerDomEvent(document, "keydown", (evt) => {
+      if (!this.settings.ctrlSToPush) return;
+      const mod = evt.ctrlKey || evt.metaKey;
+      if (mod && (evt.key === "s" || evt.key === "S")) {
+        evt.preventDefault();
+        this.runPush();
+      }
+    });
+  }
+
+  onunload() {
+    this.removeFab();
+  }
+
+  vaultPath() {
+    const ad = this.app.vault.adapter;
+    if (!ad) return null;
+    if (ad.basePath) return ad.basePath;
+    if (typeof ad.getBasePath === "function") return ad.getBasePath();
+    return null;
+  }
+
+  canRunGit() {
+    if (Platform.isMobile) {
+      new Notice("GitSync Lite: git コマンド同期は PC（デスクトップ）専用です。");
+      return false;
+    }
+    if (!this.vaultPath()) {
+      new Notice("GitSync Lite: Vault のパスを取得できませんでした。");
+      return false;
+    }
+    return true;
+  }
+
+  git(args) {
+    return new Promise((resolve) => {
+      execFile(
+        "git",
+        args,
+        { cwd: this.vaultPath(), windowsHide: true, maxBuffer: 64 * 1024 * 1024 },
+        (err, stdout, stderr) => {
+          resolve({ ok: !err, stdout: stdout || "", stderr: stderr || "", err });
+        }
+      );
+    });
+  }
+
+  // 入力された URL + トークンから認証付きリモートURLを組み立てる
+  authRemoteUrl() {
+    const url = (this.settings.repoUrl || "").trim();
+    if (!url) return null;
+    let u = url.replace(/\.git$/i, "") + ".git";
+    const token = (this.settings.token || "").trim();
+    if (token && /^https:\/\//i.test(u)) {
+      u = u.replace(/^https:\/\//i, "https://x-access-token:" + encodeURIComponent(token) + "@");
+    }
+    return u;
+  }
+
+  redact(text) {
+    let s = String(text || "");
+    const token = (this.settings.token || "").trim();
+    if (token) s = s.split(token).join("***");
+    s = s.replace(/x-access-token:[^@\s/]+@/g, "x-access-token:***@");
+    return s;
+  }
+
+  // git diff の --shortstat を解析して ファイル数・追加行・削除行 を返す
+  async diffStat(args) {
+    const r = await this.git(args);
+    const s = r.ok ? r.stdout.trim() : "";
+    const mf = s.match(/(\d+)\s+files? changed/);
+    const mi = s.match(/(\d+)\s+insertions?\(\+\)/);
+    const md = s.match(/(\d+)\s+deletions?\(-\)/);
+    return {
+      files: mf ? parseInt(mf[1], 10) : 0,
+      ins: mi ? parseInt(mi[1], 10) : 0,
+      del: md ? parseInt(md[1], 10) : 0,
+      raw: s,
+    };
+  }
+
+  formatStat(prefix, stat, extra) {
+    let msg;
+    if (!stat || (stat.files === 0 && stat.ins === 0 && stat.del === 0)) {
+      msg = prefix + "完了（変更なし）";
+    } else {
+      msg = prefix + "完了: " + stat.files + " ファイル, +" + stat.ins + " / -" + stat.del + " 行";
+    }
+    if (extra) msg += " / " + extra;
+    return msg;
+  }
+
+  failStep(title, step, res) {
+    const last = this.redact((res.stderr || res.stdout || "").trim().split("\n").filter(Boolean).slice(-1)[0]);
+    new Notice("GitSync Lite: " + title + " 失敗（" + step + "）\n" + (last || "unknown error"), 10000);
+    this.setStatus("エラー: " + step, "is-error");
+  }
+
+  async doPush() {
+    if (this.busy) {
+      new Notice("GitSync Lite: 処理中です。");
+      return;
+    }
+    if (!this.canRunGit()) return;
+    const branch = this.settings.branch || "main";
+    this.busy = true;
+    this.setStatus("Push 中…", "is-syncing");
+    try {
+      let r = await this.git(["add", "-A"]);
+      if (!r.ok) return this.failStep("Push", "add", r);
+
+      const st = await this.git(["status", "--porcelain"]);
+      const hasChanges = st.ok && st.stdout.trim().length > 0;
+
+      let stat = { files: 0, ins: 0, del: 0 };
+      if (hasChanges) {
+        stat = await this.diffStat(["diff", "--cached", "--shortstat"]);
+        r = await this.git(["commit", "-m", "vault update"]);
+        if (!r.ok) return this.failStep("Push", "commit", r);
+      }
+
+      const remoteUrl = this.authRemoteUrl();
+      const pushArgs = remoteUrl
+        ? ["-c", "remote.origin.url=" + remoteUrl, "push", "--force", "origin", branch]
+        : ["push", "--force", "origin", branch];
+      r = await this.git(pushArgs);
+      if (!r.ok) return this.failStep("Push", "push", r);
+
+      const msg = this.formatStat("Push", hasChanges ? stat : null);
+      this.setStatus(msg, "");
+      new Notice("GitSync Lite: " + msg);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  runPush() {
+    return this.doPush();
+  }
+
+  async runPull() {
+    if (this.busy) {
+      new Notice("GitSync Lite: 処理中です。");
+      return;
+    }
+    if (!this.canRunGit()) return;
+    const branch = this.settings.branch || "main";
+    this.busy = true;
+    this.setStatus("Pull 中…", "is-syncing");
+    try {
+      const before = await this.git(["rev-parse", "HEAD"]);
+
+      const remoteUrl = this.authRemoteUrl();
+      const fetchArgs = remoteUrl
+        ? ["-c", "remote.origin.url=" + remoteUrl, "fetch", "origin"]
+        : ["fetch", "origin"];
+      let r = await this.git(fetchArgs);
+      if (!r.ok) return this.failStep("Pull", "fetch", r);
+
+      const dry = await this.git(["clean", "-nd"]);
+      const cleaned = dry.ok ? dry.stdout.split("\n").filter((l) => l.trim()).length : 0;
+
+      r = await this.git(["reset", "--hard", "origin/" + branch]);
+      if (!r.ok) return this.failStep("Pull", "reset", r);
+
+      r = await this.git(["clean", "-fd"]);
+      if (!r.ok) return this.failStep("Pull", "clean", r);
+
+      let stat = { files: 0, ins: 0, del: 0 };
+      if (before.ok) {
+        stat = await this.diffStat(["diff", "--shortstat", before.stdout.trim(), "HEAD"]);
+      }
+      const msg = this.formatStat("Pull", stat, cleaned > 0 ? "未追跡 " + cleaned + " 件削除" : "");
+      this.setStatus(msg, "");
+      new Notice("GitSync Lite: " + msg);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  setStatus(text, cls) {
+    if (this.statusText) this.statusText.setText(text);
+    if (!this.statusEl) return;
+    this.statusEl.removeClass("is-syncing", "is-error", "is-dirty");
+    if (cls) this.statusEl.addClass(cls);
+  }
+
+  setupFab() {
+    this.removeFab();
+    if (!this.settings.showFloatingButton) return;
+    const desktop = !Platform.isMobile;
+    const pull = this.makeFab("cloud-download", "Pull（git）", () => this.runPull());
+    const push = this.makeFab("save", "Push（git）", () => this.runPush());
+    pull.addClass("sgs-fab--pull");
+    if (desktop) {
+      pull.addClass("sgs-fab--desktop");
+      push.addClass("sgs-fab--desktop");
+    }
+    document.body.appendChild(pull);
+    document.body.appendChild(push);
+    this.fabEls = [pull, push];
+  }
+
+  makeFab(icon, label, onClick) {
+    const el = document.createElement("div");
+    el.className = "sgs-fab";
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-label", label);
+    const iconWrap = document.createElement("span");
+    iconWrap.className = "sgs-fab-icon";
+    setIcon(iconWrap, icon);
+    el.appendChild(iconWrap);
+    el.addEventListener("click", onClick);
+    return el;
+  }
+
+  removeFab() {
+    (this.fabEls || []).forEach((el) => el.remove());
+    this.fabEls = [];
+  }
+}
+
+class GitSyncLiteSettingTab extends PluginSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.plugin = plugin;
+  }
+
+  display() {
+    const { containerEl } = this;
+    containerEl.empty();
+
+    containerEl.createEl("h2", { text: "GitSync Lite" });
+    containerEl.createEl("p", {
+      cls: "sgs-settings-intro",
+      text:
+        "Push / Pull は Vault フォルダで git コマンドを実行します（PC専用）。URL とトークンを入力するとその認証情報で push / fetch します。空欄なら git の通常認証（Git Credential Manager）を使います。",
+    });
+
+    new Setting(containerEl)
+      .setName("リポジトリURL")
+      .setDesc("例: https://github.com/owner/repo")
+      .addText((t) =>
+        t
+          .setPlaceholder("https://github.com/owner/repo")
+          .setValue(this.plugin.settings.repoUrl || "")
+          .onChange(async (v) => {
+            this.plugin.settings.repoUrl = (v || "").trim();
+            await this.plugin.saveData(this.plugin.settings);
+          })
+      );
+
+    new Setting(containerEl)
+      .setName("トークン（PAT）")
+      .setDesc("対象リポジトリの Contents: Read and write 権限。data.json に保存され同期対象外です")
+      .addText((t) => {
+        t.inputEl.type = "password";
+        t.inputEl.autocomplete = "off";
+        t.setPlaceholder("ghp_... / github_pat_...")
+          .setValue(this.plugin.settings.token || "")
+          .onChange(async (v) => {
+            this.plugin.settings.token = (v || "").trim();
+            await this.plugin.saveData(this.plugin.settings);
+          });
+      });
+
+    new Setting(containerEl)
+      .setName("ブランチ")
+      .setDesc("push / pull の対象ブランチ")
+      .addText((t) =>
+        t.setValue(this.plugin.settings.branch).onChange(async (v) => {
+          this.plugin.settings.branch = (v || "").trim() || "main";
+          await this.plugin.saveData(this.plugin.settings);
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("フローティングボタン")
+      .setDesc("右下に Pull / Push ボタンを表示")
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.showFloatingButton).onChange(async (v) => {
+          this.plugin.settings.showFloatingButton = v;
+          await this.plugin.saveData(this.plugin.settings);
+          this.plugin.setupFab();
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("Ctrl/Cmd+S で Push")
+      .setDesc("保存キーで Push を実行")
+      .addToggle((t) =>
+        t.setValue(this.plugin.settings.ctrlSToPush).onChange(async (v) => {
+          this.plugin.settings.ctrlSToPush = v;
+          await this.plugin.saveData(this.plugin.settings);
+        })
+      );
+
+    const path = this.plugin.vaultPath();
+    containerEl.createEl("p", {
+      cls: "sgs-settings-status",
+      text: "Vault パス: " + (path || "(取得できません)"),
+    });
+
+    new Setting(containerEl)
+      .setName("接続テスト")
+      .setDesc("リポジトリURLとトークンで接続できるか確認します")
+      .addButton((b) =>
+        b.setButtonText("テスト").onClick(async () => {
+          const url = this.plugin.authRemoteUrl();
+          if (!url) {
+            new Notice("リポジトリURLを入力してください。");
+            return;
+          }
+          const r = await this.plugin.git(["ls-remote", "--heads", url]);
+          new Notice(
+            r.ok
+              ? "接続OK\n" + this.plugin.redact(r.stdout.trim()).slice(0, 500)
+              : "接続失敗\n" + this.plugin.redact((r.stderr || r.stdout || "").trim()).slice(0, 500),
+            8000
+          );
+        })
+      );
+
+    new Setting(containerEl)
+      .setName("git の状態を確認")
+      .setDesc("git remote -v の結果を表示します")
+      .addButton((b) =>
+        b.setButtonText("remote -v").onClick(async () => {
+          const r = await this.plugin.git(["remote", "-v"]);
+          new Notice(r.ok ? r.stdout.trim() || "(remote が未設定です)" : "git error: " + this.plugin.redact(r.stderr), 10000);
+        })
+      );
+  }
+}
+
+module.exports = GitSyncLite;
+module.exports.default = GitSyncLite;

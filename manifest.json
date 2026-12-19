@@ -1,10 +1,10 @@
 {
   "id": "gitsync-lite",
   "name": "GitSync Lite",
-  "version": "0.1.4",
+  "version": "0.2.2",
   "minAppVersion": "1.4.0",
-  "description": "Sync your vault with GitHub on desktop and mobile using a single access token.",
+  "description": "Push/Pull the vault with git commands and show changed file/line counts. Pull and Push buttons included.",
   "author": "yu2500k",
   "authorUrl": "https://github.com/yu2500k",
-  "isDesktopOnly": false
+  "isDesktopOnly": true
 }
